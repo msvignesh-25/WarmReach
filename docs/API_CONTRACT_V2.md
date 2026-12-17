@@ -1,18 +1,29 @@
-# WarmReach API Contract — Offline Sync Revision
+# WarmReach API Contract — Offline Synchronisation
 
-**Status: Proposed.** Backend, frontend and data-model owners must agree before implementation.
+**Status:** Partially implemented in the local FastAPI prototype. This document distinguishes the implemented contract from planned production behaviour. Coordinate changes with frontend and data owners before changing shared fields.
 
-## Event model
-- `event_id`: client-generated UUID created once per event and reused on every retry.
-- `request_id`: server-side assistance request identifier.
-- `client_created_at`: informational, untrusted client timestamp.
-- `server_received_at`: server-generated UTC timestamp.
-- `version`: server-side record version for optimistic concurrency.
+## 1. Event model
 
-## Single event endpoint
+| Field | Owner | Meaning |
+|---|---|---|
+| `event_id` | Client | UUID created once per logical event and reused on every retry |
+| `request_id` | Server | Identifier generated when the event is first accepted |
+| `client_created_at` | Client | Informational timestamp; not trusted as server receipt time |
+| `server_received_at` | Server | UTC timestamp assigned when the event is first accepted |
+| `version` | Server | Request version used for optimistic concurrency |
+
+The client must persist the event and its `event_id` locally before attempting network submission. A retry after timeout must reuse the same ID and payload.
+
+## 2. Implemented endpoint: single-event sync
+
 `POST /v1/sync/events`
 
-Example:
+Current supported event:
+- `event_type`: `ASSISTANCE_REQUEST_CREATED`
+- `schema_version`: `1`
+
+Example request:
+
 ```json
 {
   "event_id": "9e49d78d-2f6a-4df4-9e50-6e4b4efbd12a",
@@ -29,7 +40,8 @@ Example:
 }
 ```
 
-First acceptance (`201`):
+### First acceptance — `201 Created`
+
 ```json
 {
   "event_id": "9e49d78d-2f6a-4df4-9e50-6e4b4efbd12a",
@@ -41,7 +53,8 @@ First acceptance (`201`):
 }
 ```
 
-Duplicate retry (`200`):
+### Identical retry — `200 OK`
+
 ```json
 {
   "event_id": "9e49d78d-2f6a-4df4-9e50-6e4b4efbd12a",
@@ -53,41 +66,94 @@ Duplicate retry (`200`):
 }
 ```
 
-Same event ID with a different payload hash must return `409 Conflict`. Never create a second request for a repeated ID.
+### Conflicting reuse — `409 Conflict`
 
-## Other endpoints
-- `GET /v1/assistance-requests`
-- `GET /v1/assistance-requests/{request_id}`
-- `PATCH /v1/assistance-requests/{request_id}/status`
-- `GET /v1/resources`
+If an existing `event_id` is submitted with a different canonical payload hash, the backend rejects it with `409 Conflict`. It must not create another request for that ID.
 
-Status update example:
+### Hash definition
+
+The prototype computes SHA-256 over canonical JSON containing:
+- `event_type`
+- `schema_version`
+- `payload`
+
+Canonical JSON uses sorted keys and compact separators. `client_created_at` is excluded because it is informational and may differ between retries. The payload content and event type/schema version determine whether a retry is identical.
+
+## 3. Implemented prototype routes
+
+The following routes are the paths currently implemented in `backend/app/main.py`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/assistance-requests` | Create a request |
+| GET | `/assistance-requests` | List requests |
+| GET | `/assistance-requests/{request_id}` | Retrieve a request |
+| PATCH | `/assistance-requests/{request_id}/status` | Update status with version check |
+| GET | `/resources` | List synthetic resources |
+
+The versioned paths `/v1/assistance-requests...` are a possible future API migration target; they are not implemented in the current prototype.
+
+## 4. Status update and optimistic concurrency
+
+The PATCH request body requires both fields:
+
 ```json
 {
   "status": "REVIEWED",
   "expected_version": 1
 }
 ```
-Return `409 Conflict` on stale version; do not silently overwrite.
 
-Transitions:
-- `PENDING_REVIEW` → `REVIEWED` or `CLOSED`
-- `REVIEWED` → `ASSIGNED` or `CLOSED`
-- `ASSIGNED` → `ASSISTED` or `CLOSED`
-- `ASSISTED` → `CLOSED`
-- `CLOSED` → no further transitions
+Rules:
+- Missing `expected_version` is rejected by request validation (`422`).
+- If the supplied version differs from the stored version, return `409 Conflict`.
+- A valid transition updates status and increments `version`.
+- Repeating the current status returns the current record without incrementing the version.
+- Invalid transitions return `409 Conflict`.
 
-## Client states
-`PENDING_SYNC`, `SYNCING`, `SYNCED`, `SYNC_FAILED`. A timeout is uncertain, not proof of rejection. Retry with the same `event_id`.
+A stale-version response identifies the conflict and includes the current and expected versions.
 
-## Validation and authorisation
+Allowed transitions:
+
+```text
+PENDING_REVIEW -> REVIEWED | CLOSED
+REVIEWED       -> ASSIGNED | CLOSED
+ASSIGNED       -> ASSISTED | CLOSED
+ASSISTED        -> CLOSED
+CLOSED          -> no further transitions
+```
+
+## 5. Validation and demo data
+
 - Categories: `blanket`, `warm_clothing`, `food`, `shelter`, `other`.
-- Description 10–1000 characters; 1–10 requested items.
-- Use fictional/coarse demo area only.
-- Reject unknown event types/schema versions and oversized payloads.
-- Deployed event submission requires authenticated volunteer identity.
-- Listing all reports and coordinator status updates require coordinator role.
-- Backend derives roles from verified identity claims, never a client-supplied `role`.
+- Description: 10–1000 characters.
+- Requested items: 1–10.
+- Location text: 2–120 characters.
+- Language: default `en`, length 2–10.
+- Use fictional/coarse demo locations only.
+- Synthetic resource records must be labelled as demo data.
 
-## Migration note
-Existing `/assistance-requests` FastAPI routes are a temporary in-memory prototype. Keep them working while adding the sync endpoint alongside them. Migrate the frontend and remove obsolete routes only after team agreement and passing tests. Single-event sync first; batch sync is a stretch goal.
+## 6. Client sync states
+
+Recommended client states:
+- `PENDING_SYNC`
+- `SYNCING`
+- `SYNCED`
+- `SYNC_FAILED`
+
+A timeout is an uncertain outcome, not proof of rejection. Retry with the same event ID and payload. Do not generate a new event ID for a retry.
+
+## 7. Production requirements — not yet implemented
+
+- Durable client outbox using IndexedDB.
+- Authentication for volunteers and coordinators.
+- Server-side role checks based on verified identity claims; never trust a client-supplied role.
+- Persistent request and event records, planned for DynamoDB.
+- Atomic conditional writes for event idempotency and version checks.
+- Payload-size limits, rate limiting, audit trail and observability.
+- Versioned route migration only after frontend coordination and tests.
+
+## 8. Storage caveat
+
+The current FastAPI prototype uses in-memory dictionaries. Its idempotency and version checks are suitable for local functional testing, but they are not durable across restarts and are not atomic across multiple worker processes. Production implementation must use database-level conditional operations or transactions.

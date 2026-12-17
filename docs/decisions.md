@@ -1,56 +1,79 @@
-# WarmReach Technical Decisions
+# WarmReach — Technical Decisions
 
-Record decisions affecting multiple members. Include date, status, reason, affected components and who agreed.
+This file records current technical decisions and implementation status. New shared-interface decisions should be added with date, rationale and impact.
 
-## 2026-12-17 — Initial technology direction
+## Decision 1 — Volunteer-assisted reporting
 
-**Status: Proposed; individual service choices require team confirmation.**
+**Date:** 17 December 2026  
+**Decision:** The primary workflow is a field volunteer recording a report on behalf of someone who may not have a phone or connectivity.  
+**Rationale:** A victim-facing online form alone does not address the offline field scenario.  
+**Impact:** The client must support local persistence and delayed synchronisation.
 
-- Frontend: React + Vite + TypeScript.
-- Backend: Python on AWS Lambda.
-- API: Amazon API Gateway HTTP API.
-- Database: Amazon DynamoDB.
-- AI: Amazon Bedrock, subject to model availability, permissions, region and cost.
-- Hosting: AWS Amplify Hosting.
-- Monitoring: Amazon CloudWatch.
-- Permissions: AWS IAM.
-- Cognito and S3 are optional; add only if time and requirements justify them.
-- Docker is optional for local development/testing, not a required deployed runtime.
+## Decision 2 — Offline event identity
 
-## 2026-12-17 — Team ownership update
+**Date:** 17 December 2026  
+**Decision:** The client generates a UUID `event_id` once per logical event and reuses it on every retry. The backend generates `request_id` after first acceptance.  
+**Rationale:** Client retry identity must remain stable while server request identity remains authoritative.  
+**Impact:** The frontend must persist event ID and payload together before sending. Two devices independently creating separate events are separate submissions; idempotency does not automatically detect two reports about the same real-world need.
 
-**Status: Proposed role allocation; confirm with all four members.**
+## Decision 3 — Single-event sync first
 
-- Member 1: Backend development, AWS integration, cloud deployment and security.
-- Member 2: React frontend, PWA, IndexedDB/offline storage and sync UI.
-- Member 3: Network resilience testing, reliability testing and security validation.
-- Member 4: Data modelling, matching, QA, documentation and submission.
+**Date:** 17 December 2026  
+**Decision:** Implement `POST /v1/sync/events` for one event before considering batch sync.  
+**Rationale:** Smaller contract and easier verification within the hackathon timeframe.  
+**Status:** Implemented in local FastAPI prototype.
 
-Bedrock is optional and deferred. Any later Bedrock work will be considered a shared optional task after the core workflow works.
+## Decision 4 — Payload hash for idempotency integrity
 
-The revised allocation supersedes the earlier Member 1/Member 3 Bedrock ownership arrangement.
+**Date:** 17 December 2026  
+**Decision:** Store a SHA-256 hash of canonical event content (`event_type`, `schema_version`, `payload`). Exclude `client_created_at`.  
+**Rationale:** Identical retries should be acknowledged; reuse of the same event ID with changed content should be rejected.  
+**Status:** Implemented and tested.
 
-## Decision template
+## Decision 5 — HTTP response semantics for sync
 
-### YYYY-MM-DD — Decision title
+**Date:** 17 December 2026  
+**Decision:**
+- First acceptance: `201 Created`.
+- Identical retry: `200 OK` with `ALREADY_PROCESSED`.
+- Same ID with changed content: `409 Conflict`.
 
-- **Status:** Proposed / Accepted / Rejected / Superseded
-- **Decision:**
-- **Reason:**
-- **Affected files/components:**
-- **Agreed by:**
-- **Follow-up:**
-# Decision Addendum — 17 December 2026
+**Status:** Implemented and tested.
 
-## D-2026-12-17-01: Hybrid offline-first volunteer coordination
-**Decision:** WarmReach follows a hybrid direction: a working volunteer-coordination application, with networking resilience and cloud security as substantial engineering components.
+## Decision 6 — Optimistic concurrency for request status
 
-**Reason:** A victim-facing online form assumes access to a device, connectivity and ability to use an app. A volunteer can record a need on behalf of someone encountered during outreach, even when the volunteer's device is temporarily offline.
+**Date:** 17 December 2026  
+**Decision:** Status update includes `expected_version`. Successful status changes increment the request version. Stale versions and invalid transitions return `409`. A no-op update to the existing status does not increment the version.  
+**Rationale:** Prevent stale coordinator screens from silently overwriting newer updates.  
+**Status:** Implemented and tested in the in-memory prototype. Production must use an atomic database conditional update.
 
-**Consequences:** Field app needs durable local storage and pending-sync queue; cloud API needs event IDs and idempotency; backend needs authentication and server-side role checks; tests include connectivity loss, retry, duplicate delivery and stale updates; demo uses synthetic records and simulated resources.
+## Decision 7 — Status lifecycle
 
-## D-2026-12-17-02: Bedrock deferred
-**Decision:** Bedrock is optional and not part of the critical path. It may later suggest categories/structured fields from synthetic volunteer notes, always requiring human review. It must not make urgency, dispatch, allocation or availability decisions.
+**Allowed transitions:**
+- `PENDING_REVIEW` → `REVIEWED` or `CLOSED`
+- `REVIEWED` → `ASSIGNED` or `CLOSED`
+- `ASSIGNED` → `ASSISTED` or `CLOSED`
+- `ASSISTED` → `CLOSED`
+- `CLOSED` → no further transitions
 
-## D-2026-12-17-03: Existing API retained
-**Decision:** Keep the FastAPI prototype working while adding the sync endpoint alongside it. Team must approve `docs/API_CONTRACT_V2.md` before implementation and migration.
+**Status:** Implemented and tested.
+
+## Decision 8 — In-memory storage is temporary
+
+**Date:** 17 December 2026  
+**Decision:** Keep the local prototype simple, but do not treat in-memory dictionaries as production storage.  
+**Rationale:** Fast local iteration; no persistence or multi-worker consistency.  
+**Next step:** DynamoDB with conditional writes/transactions.
+
+## Decision 9 — Bedrock is deferred
+
+**Date:** 17 December 2026  
+**Decision:** Do not make Bedrock a dependency for the core workflow.  
+**Rationale:** Core sync, persistence, security and deployment take priority.  
+**Guardrail:** If later enabled, use for assistive extraction only, with schema validation and human review.
+
+## Decision 10 — Synthetic demo data
+
+**Date:** 17 December 2026  
+**Decision:** Use fictional/coarse locations and synthetic request/resource records.  
+**Rationale:** Protect vulnerable people and avoid unsupported claims about real capacity or partnerships.

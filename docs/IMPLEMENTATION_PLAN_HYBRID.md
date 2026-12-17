@@ -1,62 +1,129 @@
-# WarmReach — Revised Implementation Plan
+# WarmReach — Hybrid Offline-First Implementation Plan
 
-## Phase 0 — Team alignment
-- Read `PROJECT_DIRECTION.md` and this plan.
-- Agree on `API_CONTRACT_V2.md`.
-- Record the decision in `docs/decisions.md`.
-- Bedrock is not on the critical path.
+**Status:** Active implementation plan. Progress below reflects the backend prototype milestone verified on 17 December 2026.
 
-## Phase 1 — Local vertical slice
-1. Keep existing FastAPI prototype running.
-2. Add event ingestion with `event_id` idempotency.
-3. Add durable IndexedDB local storage/outbox.
-4. Add visible pending-sync queue and manual Sync now.
-5. Complete one synthetic report from offline capture to backend acknowledgement.
-6. Add coordinator view and status transition validation.
+## 1. Objective
 
-**Exit criterion:** a report created offline appears exactly once in the backend after reconnection.
+Build a volunteer-assisted coordination workflow that remains usable during intermittent connectivity. A volunteer records an assistance report on behalf of a person who may not have a phone or network access. The client stores the event locally and synchronises it when connectivity returns. Coordinators review and update request status.
 
-## Phase 2 — Reliability
-- Retry after simulated timeout.
-- Submit same event ID repeatedly.
-- Same ID with altered payload must conflict.
-- Test invalid/oversized payload.
-- Test stale status/version conflict.
-- Exercise offline → online → offline.
-- Measure sync success ratio and queue drain time under repeatable conditions.
+The system is a coordination prototype, not an emergency response service.
 
-## Phase 3 — Security
-- Define volunteer/coordinator roles.
-- Add deployed-demo authentication.
-- Enforce server-side authorisation.
-- Test unauthenticated and wrong-role requests.
-- Threat-model lost device, token theft, replay, malicious payload and unauthorised updates.
-- Avoid sensitive report content in logs.
+## 2. Architecture direction
 
-## Phase 4 — AWS deployment
-Target: API Gateway, Lambda, DynamoDB, Cognito if feasible, CloudWatch and least-privilege IAM. Deploy the smallest working slice first. Verify region, billing, credits and budget alerts before creating resources. A budget alert is not a hard spending cap.
+```text
+Field volunteer
+      |
+      v
+React PWA (planned)
+      |
+      +-- IndexedDB outbox (planned)
+      |
+      +-- connectivity-aware retry (planned)
+      |
+      v
+HTTPS API
+      |
+      v
+FastAPI prototype (current)
+      |
+      +-- event idempotency
+      +-- request version checks
+      +-- status transition validation
+      |
+      v
+In-memory stores (current)
+      |
+      v
+DynamoDB persistence (planned)
+```
 
-## Phase 5 — CI/CD and observability
-- GitHub Actions tests on pull requests.
-- Prefer AWS OIDC federation for deployment; do not store long-lived AWS keys.
-- CloudWatch visibility for accepted, duplicate, rejected and failed sync events.
-- Check logs/build artifacts for secrets.
+Target cloud architecture:
+- API Gateway for HTTPS API exposure.
+- Lambda for backend execution.
+- DynamoDB for durable request/event storage.
+- Cognito or another agreed identity provider for authentication.
+- IAM least privilege.
+- CloudWatch logs and metrics.
+- Amplify Hosting for the frontend, if confirmed by the team.
 
-## Phase 6 — Optional Bedrock
-Only after core acceptance criteria pass. Verify model availability, permissions, region and cost. Use synthetic notes only; produce schema-validated category/field suggestions for human review. If uncertain, omit it.
+## 3. Delivery phases
 
-## Workstream ownership
+### Phase 0 — Repository and contract
+- [x] Repository and documentation established.
+- [x] Offline sync event model documented.
+- [x] Event ID and server request ID responsibilities defined.
+- [x] Status transition model defined.
+- [ ] Frontend and data owners confirm final contract details.
+
+### Phase 1 — Local backend prototype
+- [x] FastAPI health endpoint.
+- [x] Assistance request create/list/get routes.
+- [x] Synthetic resource endpoint.
+- [x] Single-event sync endpoint.
+- [x] SHA-256 canonical payload hashing.
+- [x] Identical event retry returns original result.
+- [x] Conflicting reuse of event ID returns `409`.
+- [x] Request version field.
+- [x] Optimistic concurrency check through `expected_version`.
+- [x] Status transition validation.
+- [x] Nine automated tests passing.
+
+Acceptance evidence:
+- First sync event returns `201`.
+- Identical retry returns `200`.
+- Same ID with changed content returns `409`.
+- Valid status update increments version.
+- Stale version and invalid transition return `409`.
+- Missing expected version returns `422`.
+- Combined test suite reports `9 passed`.
+
+### Phase 2 — Client offline queue
+- [ ] Generate event UUID once per logical report.
+- [ ] Persist event and ID in IndexedDB before network submission.
+- [ ] Display pending/syncing/synced/failed state.
+- [ ] Retry with the same event ID after timeout or reconnect.
+- [ ] Avoid losing queued events on refresh or tab closure.
+- [ ] Add tests for retry and local persistence behaviour.
+
+### Phase 3 — Persistent backend
+- [ ] Define DynamoDB request and event-idempotency records.
+- [ ] Persist event hash, request ID, receipt timestamp and result.
+- [ ] Use conditional writes/transactions to prevent duplicate event creation.
+- [ ] Use conditional version update for status transitions.
+- [ ] Add integration tests against a test table or controlled local environment.
+
+### Phase 4 — Identity and security
+- [ ] Authenticate volunteer event submission.
+- [ ] Restrict request listing and status changes to coordinator role.
+- [ ] Derive role from verified identity claims.
+- [ ] Add audit events for status changes.
+- [ ] Add payload limits, rate limiting and safe error handling.
+
+### Phase 5 — AWS deployment and observability
+- [ ] Deploy API through API Gateway and Lambda.
+- [ ] Configure least-privilege IAM.
+- [ ] Configure CloudWatch logs/metrics.
+- [ ] Deploy frontend.
+- [ ] Verify end-to-end sync with a disconnected/reconnected client.
+- [ ] Review billing, credits and cleanup before and after testing.
+
+### Phase 6 — Optional AI
+Bedrock remains deferred until the core workflow works. If enabled, use it only for assistive extraction or structuring of synthetic report text, validate output, and require human review. Do not use AI to determine emergency severity, diagnose, allocate resources, or dispatch responders.
+
+## 4. Team ownership
+
 | Member | Primary ownership |
 |---|---|
-| 1 | Backend, AWS integration, idempotency, IAM/CloudWatch/security integration |
-| 2 | React PWA, IndexedDB outbox, offline capture, sync UI, coordinator UI |
-| 3 | Reliability/security test support; optional Bedrock only after core |
-| 4 | Data model, matching, synthetic fixtures, QA, documentation and test matrix |
+| Member 1 | Backend, AWS integration, deployment and security |
+| Member 2 | React PWA, IndexedDB and sync user experience |
+| Member 3 | Network resilience, reliability and security validation |
+| Member 4 | Data model, matching, QA, documentation and submission |
 
-Redistribute only by team agreement; record changes in decisions and progress logs.
+## 5. Definition of done
 
-## PR discipline
-Separate feature branches; pull latest main; no secrets or real personal data; API/data changes need team review. PRs state purpose, files changed, tests, limitations and evidence.
-
-## Demo definition of done
-Offline capture; reconnect/sync; duplicate prevention; volunteer denied coordinator-only action; failed sync remains queued and retries; real AWS use shown; CloudWatch and GitHub Actions evidence; limitations and synthetic data disclosed.
+A phase is complete only when:
+1. The code is present in the shared branch after review/merge.
+2. Tests or manual verification are run and recorded.
+3. Known limitations are documented.
+4. The next owner can reproduce the result from the README/runbook.
+5. No secrets or real vulnerable-person data are committed.
