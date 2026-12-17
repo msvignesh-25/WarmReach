@@ -1,5 +1,25 @@
 # WarmReach
 
+## Current Project Direction — 17 December 2026
+
+Before starting any implementation, read:
+
+1. TEAM_HANDOFF.md
+2. PROJECT_DIRECTION.md
+3. API_CONTRACT_V2.md
+4. IMPLEMENTATION_PLAN_HYBRID.md
+5. SECURITY_PRIVACY_THREAT_MODEL.md
+6. decisions.md
+
+The current project is a hybrid offline-first volunteer coordination
+prototype with networking resilience and cloud security as major
+engineering components.
+
+Bedrock AI is optional and deferred until the core system works.
+
+The existing FastAPI implementation must remain functional while
+the offline synchronisation workflow is developed.
+
 ## Four-person AWS hackathon execution runbook
 
 **Proposed project title:** **WarmReach --- Community-Powered Cold-Wave
@@ -465,1001 +485,1000 @@ not prove the cost is zero.
 
 ------------------------------------------------------------------------
 
-# 5. PROJECT DEFINITION --- WHAT WE ARE BUILDING
+# 5. PROJECT DEFINITION — WHAT WE ARE BUILDING
 
 ## 5.1 Problem
 
-During severe cold conditions, homeless people, elderly people, outdoor
-workers, migrants, and other vulnerable groups may need access to
-shelter, blankets, warm clothing, food, or assistance. Information about
-requests and available resources can be fragmented across volunteers,
-shelters, and community organisations.
+During severe cold conditions, people experiencing homelessness, elderly people, outdoor workers, migrants and other vulnerable groups may need access to blankets, warm clothing, food, shelter or other assistance.
+
+However, identifying and coordinating these needs can be difficult when:
+
+- People requiring assistance may not have smartphones, internet access or the ability to use an online application.
+- Field volunteers may operate in areas with intermittent or unavailable connectivity.
+- Reports collected during outreach may remain disconnected from the central coordination system.
+- Repeated submissions and delayed synchronisation can result in duplicate records or inconsistent updates.
+- Coordinators need reliable information about reported needs and available resources.
 
 ## 5.2 Proposed solution
 
-WarmReach is a prototype coordination platform that lets a volunteer
-submit an assistance request, lets a shelter or authorised operator
-publish resource availability, and helps connect a request with a
-relevant available resource.
+WarmReach is an **offline-first, volunteer-assisted assistance coordination platform**.
 
-The platform is an **assistive coordination layer**. It does not replace
-emergency services, government agencies, medical professionals,
-shelters, or established NGOs.
+Field volunteers identify assistance needs through local outreach and record reports using the WarmReach application. The application must work even when the volunteer's device temporarily loses internet connectivity.
+
+Reports are stored locally and synchronised with the backend when connectivity becomes available.
+
+The backend validates incoming events, prevents duplicate processing and provides authorised coordinators with a centralised view of assistance reports.
+
+The person receiving assistance does not need a smartphone, internet connection or WarmReach account.
+
+WarmReach is a prototype coordination platform. It does not replace emergency services, government agencies, medical professionals, shelters or established NGOs.
 
 ## 5.3 Main workflow
 
-1.  A volunteer opens the mobile-friendly WarmReach web app.
-2.  The volunteer submits a report, for example: "A person near the bus
-    stand needs a blanket and a place to stay tonight."
-3.  The report is sent to the backend.
-4.  If the AI feature is enabled, Amazon Bedrock helps extract
-    structured fields such as need category, language, summary, and
-    missing information.
-5.  A human reviews and confirms the extracted information before it
-    becomes an actionable request.
-6.  The backend checks the available sample/verified resource records.
-7.  A relevant shelter or resource is suggested based on need, service
-    area, and availability.
-8.  An authorised responder accepts the request and updates its status.
-9.  The dashboard shows whether the request is pending, assigned,
-    assisted, or closed.
+1. A field volunteer identifies an assistance need through local outreach.
+2. The volunteer opens the WarmReach field application.
+3. The volunteer records the assistance report using the available fields.
+4. The application generates a unique event ID and stores the report locally.
+5. If internet connectivity is unavailable, the report remains in the local pending-sync queue.
+6. When connectivity returns, the volunteer can initiate synchronisation.
+7. The application sends pending events to the backend.
+8. The backend validates each event and checks its event ID to prevent duplicate processing.
+9. The backend acknowledges successfully processed events.
+10. The application updates the local sync state.
+11. An authorised coordinator reviews the report and manages its status.
+12. Volunteers can record follow-up outcomes, which can also be synchronised later if connectivity is unavailable.
 
 ## 5.4 Data and safety rules
 
--   Use synthetic sample shelter/resource data unless a real
-    organisation has explicitly authorised use of its data.
--   Label sample records clearly as **DEMO DATA**.
--   Do not invent real-time shelter capacity or claim that a shelter has
-    confirmed availability when it has not.
--   Do not publish names, phone numbers, precise locations, photographs,
-    or other personal details of vulnerable people.
--   Public views should show aggregated or deliberately coarse
-    information.
--   Restrict detailed request information to authorised users.
--   Human review is required before a report is assigned or acted upon.
--   AI must not diagnose hypothermia, determine medical treatment, or
-    autonomously make emergency decisions.
--   Provide an emergency disclaimer and direct users to local emergency
-    services for immediate danger.
--   Do not claim a real-world partnership unless one exists and
-    permission has been granted.
+- Use synthetic assistance reports and fictional coarse locations for the demonstration.
+- Label all simulated resource and availability records as **DEMO DATA**.
+- Do not invent real-time shelter capacity or claim that a resource is genuinely available.
+- Do not collect unnecessary personal information about vulnerable people.
+- Do not expose names, phone numbers, photographs or precise locations in public views.
+- Restrict detailed report information to authorised users.
+- Validate all incoming events on the backend. Client-side validation alone is insufficient.
+- Human review is required before a report is assigned or acted upon.
+- Do not use AI to diagnose medical conditions or autonomously make emergency decisions.
+- Do not claim real-world partnerships unless they exist and permission has been granted.
+- Do not present WarmReach as an emergency-response service.
 
-## 5.5 MVP features --- build in this order
+## 5.5 MVP features — implementation priority
 
-**Must work:** 1. Submit an assistance request. 2. Store the request in
-DynamoDB. 3. Show a request list/dashboard. 4. Display sample
-shelter/resource availability. 5. Match a request to a suitable sample
-resource using deterministic backend logic. 6. Update request status. 7.
-Deploy the frontend and backend using AWS. 8. Demonstrate the AWS
-services actually working in the video.
+**Core features:**
 
-**AI feature, after the core workflow works:** 9. Use Bedrock to
-interpret a short report and return structured JSON. 10. Validate the AI
-output and show it to a human for confirmation. 11. If Bedrock access,
-model availability, or cost is a problem, use a clearly labelled
-rule-based fallback. Do not fake an AI response or claim the fallback is
-Bedrock.
+1. Volunteer-assisted report creation.
+2. Local persistence of reports.
+3. Pending-sync queue with visible sync states.
+4. Manual synchronisation when connectivity returns.
+5. Backend event validation.
+6. Idempotent event processing using unique event IDs.
+7. Duplicate-event detection.
+8. Request listing and status management.
+9. Authentication and server-side role-based authorisation.
+10. Basic auditability and operational logging.
 
-**Optional only if time remains:** - PWA installation/offline request
-queue. - Multilingual UI. - Cognito login with separate
-volunteer/operator roles. - S3 upload for non-sensitive supporting
-documents. - Admin-curated cold-wave advisory page with source links.
+**Important reliability features:**
 
-------------------------------------------------------------------------
+- Retry handling for failed synchronisation.
+- Reuse of the original event ID during retries.
+- Handling of delayed and repeated event delivery.
+- Version checking for stale updates.
+- Clear distinction between pending, synchronised and failed events.
+- Tests under simulated connectivity interruptions.
 
-# 6. CONFIRMED TECHNICAL STACK
+**Optional features, only after the core workflow works:**
 
-This is the team's proposed stack. Do not add another framework,
-database, cloud provider, or orchestration platform without a clear
-reason and team agreement.
+- Amazon Bedrock-assisted extraction of structured fields from synthetic reports.
+- Multilingual interface.
+- Advanced resource matching.
+- Additional analytics.
+- Background synchronisation where browser support permits it.
+
+Do not make optional features part of the critical path.
+
+---
+
+# 6. TECHNICAL STACK AND ARCHITECTURE
 
 ## 6.1 Application stack
 
-  -----------------------------------------------------------------------
-  Layer                   Technology              Purpose
-  ----------------------- ----------------------- -----------------------
-  Frontend                React + Vite +          Responsive web
-                          TypeScript              application
+The following is the proposed technology stack. Individual AWS services and implementation choices must be confirmed by the team before deployment.
 
-  Styling                 Plain CSS or a          Simple, consistent UI
-                          lightweight utility CSS 
-                          framework               
+| Layer | Technology | Purpose |
+|---|---|---|
+| Frontend | React + Vite + TypeScript | Volunteer and coordinator interfaces |
+| PWA | Web App Manifest + Service Worker | Installable application and offline app shell |
+| Local storage | IndexedDB | Persist reports and pending events locally |
+| Sync mechanism | Browser-based API requests | Send queued events when connectivity returns |
+| Backend prototype | Python + FastAPI | Existing local API implementation |
+| Cloud backend | Python on AWS Lambda | Server-side event processing |
+| API | Amazon API Gateway HTTP API | HTTPS access to backend |
+| Database | Amazon DynamoDB | Persistent reports, event records and related data |
+| Authentication | Amazon Cognito (if feasible) | User authentication |
+| Authorisation | Backend role checks + IAM | Restrict privileged actions |
+| AI | Amazon Bedrock (optional) | Structured field suggestions from synthetic reports |
+| Frontend hosting | AWS Amplify Hosting (proposed) | Host the React application |
+| Monitoring | Amazon CloudWatch | Backend logs and operational monitoring |
+| Permissions | AWS IAM | Least-privilege AWS access |
 
-  PWA                     Web App Manifest +      Installable app and
-                          service worker          offline shell/queue
-                          (optional, after MVP)   
+## 6.2 Offline-first frontend
 
-  Backend                 Python 3.12+ (use a     API handlers and
-                          Lambda-supported        matching logic
-                          runtime available in    
-                          the chosen region)      
+The frontend must support report creation without an active internet connection.
 
-  API                     Amazon API Gateway HTTP HTTPS endpoints to the
-                          API                     backend
+The intended behaviour is:
 
-  Compute                 AWS Lambda              Run Python backend
-                                                  functions
+1. The application shell is cached for offline access.
+2. A volunteer creates a report.
+3. The application generates a unique event ID.
+4. The report is saved in IndexedDB.
+5. The report is marked `PENDING_SYNC`.
+6. When connectivity returns, the application attempts synchronisation.
+7. Successful acknowledgement changes the state to `SYNCED`.
+8. Failed attempts remain queued and can be retried.
 
-  Database                Amazon DynamoDB         Store requests,
-                                                  resources, shelters,
-                                                  and statuses
+Use clear UI states:
 
-  AI                      Amazon Bedrock          Optional report
-                                                  interpretation and
-                                                  structured extraction
+- `PENDING_SYNC`
+- `SYNCING`
+- `SYNCED`
+- `SYNC_FAILED`
 
-  Hosting                 AWS Amplify Hosting     Host the React frontend
-                                                  from GitHub
+Do not rely exclusively on browser background-sync functionality. Provide a visible manual **Sync Now** action because browser support and execution conditions vary.
 
-  Authentication          Amazon Cognito          User sign-in and
-                          (optional after core    role-aware access
-                          workflow)               
+The application must not delete a locally queued event merely because a network request was attempted. Remove or mark it synchronised only after receiving a valid backend acknowledgement.
 
-  Object storage          Amazon S3 (optional)    Approved non-sensitive
-                                                  files or static assets
+## 6.3 Backend synchronisation
 
-  Logs                    Amazon CloudWatch       Lambda/API logs and
-                                                  troubleshooting
+The backend must validate incoming events independently of the frontend.
 
-  Access control          AWS IAM                 Least-privilege service
-                                                  permissions
+The proposed event-processing behaviour is:
 
-  Cost monitoring         AWS Budgets + Billing   Track spend and receive
-                          alerts                  warnings
-  -----------------------------------------------------------------------
+1. Receive the event.
+2. Validate the event ID, event type, schema version and payload.
+3. Calculate or verify a payload fingerprint.
+4. Check whether the event ID has already been processed.
+5. If the event is new, process and persist it.
+6. If the same event ID and same payload are received again, return a duplicate acknowledgement without creating another record.
+7. If the same event ID is reused with a different payload, reject it with a conflict response.
+8. Return an acknowledgement that allows the frontend to update its local queue.
 
-### AWS services we intend to use
+Retries must reuse the original event ID. Generating a new ID for every retry would defeat duplicate protection.
 
-**Core deployment services:** - AWS Amplify Hosting - Amazon API
-Gateway - AWS Lambda - Amazon DynamoDB - AWS IAM - Amazon CloudWatch
+## 6.4 Event versioning and conflicts
 
-**AI service:** - Amazon Bedrock --- only after model availability,
-access, region, and cost have been checked.
+Concurrent or delayed updates may arrive after another user has already modified a report.
 
-**Optional services:** - Amazon Cognito - Amazon S3
+Use version checking for updates:
 
-Do not use all optional services just to make the architecture look
-larger. A smaller working system is better than an unfinished
-architecture.
+- Each report has a server-side version.
+- An update includes the version the client expects.
+- The backend compares the expected version with the current version.
+- A stale update is rejected with a conflict response.
+- The client refreshes the record and allows the user to resolve the conflict.
 
-## 6.2 Docker's role
+Do not silently overwrite newer server-side information with stale offline data.
 
-Docker is for **local development consistency and optional local
-testing**. The deployed MVP is serverless on AWS. We are not planning to
-run an always-on EC2 server or an ECS cluster.
+## 6.5 Proposed AWS architecture
 
-Use Docker only if it helps the team: - Run a local DynamoDB-compatible
-test service, if the team already knows how to use it. - Run a local
-backend/frontend test environment. - Keep a repeatable development
-environment.
+The proposed deployment flow is:
 
-Docker is not a requirement for React, Python Lambda, API Gateway,
-DynamoDB, or Amplify. Do not lose hackathon time containerising every
-component.
+1. React PWA hosted through AWS Amplify Hosting.
+2. HTTPS requests reach Amazon API Gateway.
+3. API Gateway invokes AWS Lambda.
+4. Lambda validates events and performs business logic.
+5. Lambda accesses DynamoDB using a least-privilege execution role.
+6. CloudWatch records relevant application and operational logs.
 
-## 6.3 Tools and packages to install on each laptop
+Amazon Cognito may be added for authentication if it can be implemented and tested within the available time.
 
-### Required
+Bedrock remains optional. Do not introduce it into the critical report synchronisation path.
 
--   [ ] Windows 10/11, macOS, or Linux with a supported terminal.
--   [ ] Visual Studio Code.
--   [ ] Git.
--   [ ] GitHub account and access to the team repository.
--   [ ] Node.js LTS (includes npm).
--   [ ] Python 3.12 or a Python version supported by the selected Lambda
-    runtime.
--   [ ] A modern browser (Chrome, Edge, or Firefox).
--   [ ] AWS Management Console access for the account owner/deployment
-    operator.
--   [ ] Stable internet connection.
+## 6.6 Docker's role
 
-### Recommended
+Docker is optional for local development and testing.
 
--   [ ] Docker Desktop with WSL 2 backend on Windows, or Docker Engine
-    on Linux/macOS.
--   [ ] AWS CLI v2.
--   [ ] AWS SAM CLI if the team chooses AWS SAM for deployment.
--   [ ] Postman or Bruno, or use VS Code REST Client, for API testing.
--   [ ] GitHub Desktop (optional; command-line Git is sufficient).
+It may be used for:
 
-### VS Code extensions (optional)
+- Running local backend services.
+- Providing repeatable test environments.
+- Testing network impairment scenarios.
+- Running supporting local infrastructure where needed.
 
--   Python
--   Pylance
--   ESLint
--   Prettier
--   AWS Toolkit
--   Docker
--   REST Client
+Do not spend hackathon time containerising every component.
 
-Extensions are helpers, not a substitute for installing the actual
-runtimes.
+The deployed architecture should remain small and affordable. Avoid unnecessary EC2 instances, NAT Gateways, load balancers and complex orchestration.
 
-## 6.4 Laptop setup checks
+## 6.7 Cost and deployment controls
 
-Run these commands in a terminal. If a command is not recognised,
-install the relevant tool and reopen the terminal.
+Before creating AWS resources:
 
-``` bash
-git --version
-node --version
-npm --version
-python --version
-docker --version
-aws --version
-```
+- Verify the AWS account and chosen region.
+- Check promotional credits in the actual AWS billing interface.
+- Verify the zero-spend budget and alerts.
+- Understand that budgets are monitoring tools, not hard spending limits.
+- Check the pricing of each proposed AWS service.
+- Deploy only the resources required for the MVP.
+- Review actual usage and delete unused resources.
 
-On Windows, Python may be available as:
+Use GitHub Actions with AWS OIDC for automated deployment if time permits. Avoid storing long-lived AWS access keys in GitHub repository secrets.
 
-``` powershell
-py --version
-```
+---
 
-Check Docker:
+# 7. TEAM ROLES — FIXED OWNERSHIP
 
-``` bash
-docker run --rm hello-world
-```
+The four members have separate ownership areas, but all members must coordinate on shared interfaces and integration.
 
-If Docker Desktop is not installed or cannot start, continue without it.
-Do not block the project on Docker.
+## Member 1 — Backend / AWS / Integration Lead
 
-Check AWS CLI:
+**Owns:**
 
-``` bash
-aws --version
-```
+- Existing FastAPI backend.
+- Backend event-processing implementation.
+- API integration.
+- AWS deployment.
+- IAM permissions and cloud security.
+- CloudWatch monitoring.
+- Backend integration with the frontend.
 
-The AWS CLI is not needed for every contributor. The account
-owner/deployment operator should install it if using CLI-based
-deployment.
+**Primary deliverables:**
 
-**Never run `aws configure` with root-user access keys.** Do not create
-root access keys. If the team uses CLI deployment, configure a
-short-lived role/SSO profile or a properly scoped IAM identity. Never
-commit credentials to GitHub.
+- Working backend endpoints.
+- Agreed event-processing implementation.
+- Event ID validation and idempotency.
+- Duplicate-event handling.
+- Version/conflict validation.
+- Authentication and server-side authorisation integration.
+- AWS deployment and operational logs.
+- Backend integration tests.
+- Final cloud deployment verification.
 
-## 6.5 Proposed repository structure
+## Member 2 — Frontend / PWA / Offline Experience Lead
 
-Create the repository **after the hackathon officially opens**.
+**Owns:**
 
-``` text
-warmreach/
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── README.md
-├── backend/
-│   ├── handlers/
-│   ├── services/
-│   ├── models/
-│   ├── requirements.txt
-│   └── README.md
-├── ai/
-│   ├── prompts/
-│   ├── schemas/
-│   └── README.md
-├── infrastructure/
-│   ├── template.yaml
-│   └── README.md
-├── sample-data/
-│   └── demo-records.json
-├── tests/
-│   ├── backend/
-│   └── matching/
-├── docs/
-│   ├── architecture.md
-│   ├── api-contract.md
-│   ├── privacy-and-safety.md
-│   └── demo-script.md
-├── .gitignore
-├── .env.example
-└── README.md
-```
+- React + Vite + TypeScript frontend.
+- Volunteer-facing interface.
+- Coordinator-facing interface.
+- PWA configuration.
+- IndexedDB local persistence.
+- Offline queue and synchronisation UI.
+- Frontend/backend integration.
 
-This is a target structure, not a reason to create empty folders before
-the event begins. Use AWS SAM only if the team chooses it and can deploy
-with it reliably. If the team uses console setup for the first
-deployment, document the actual configuration and do not create a
-misleading infrastructure template.
+**Primary deliverables:**
 
-------------------------------------------------------------------------
+- Responsive volunteer interface.
+- Assistance report creation form.
+- Local report persistence.
+- Pending-sync queue.
+- Manual Sync Now functionality.
+- Retry and error handling.
+- Visible synchronisation states.
+- Coordinator dashboard and report status view.
+- End-to-end frontend integration.
 
-# 7. TEAM ROLES --- FIXED OWNERSHIP
+## Member 3 — Network Resilience / Reliability / Security Testing Lead
 
-Use these role names in GitHub issues and the shared team chat. Replace
-"Member 1--4" with actual names before work starts.
+**Owns:**
 
-## Member 1 --- AWS / Backend / Integration Lead
+- Network impairment testing.
+- Intermittent connectivity experiments.
+- Synchronisation reliability validation.
+- Duplicate and delayed event testing.
+- Retry and recovery testing.
+- Security validation.
+- Evidence collection for reliability tests.
 
-**Owns:** AWS account and deployment coordination, API Gateway, Lambda,
-IAM, CloudWatch, backend integration and final cloud deployment.
+**Primary deliverables:**
 
-Primary deliverables: - API contract agreed with all members. - Lambda
-backend deployed and reachable through API Gateway. - DynamoDB access
-works from Lambda. - Environment variables/configuration are managed
-safely. - CloudWatch logs are available. - Frontend is connected to the
-deployed API. - Final deployed URL and AWS evidence are ready for the
-demo.
+- Defined network test scenarios.
+- Tests for connectivity loss and recovery.
+- Tests for repeated event delivery.
+- Tests for delayed synchronisation.
+- Tests for failed requests and retry behaviour.
+- Validation of duplicate-event protection.
+- Tests for stale updates and conflicts.
+- Role-boundary and unauthorised-action testing.
+- Reliability measurements and test evidence.
 
-## Member 2 --- Frontend / User Experience Lead
+## Member 4 — Data Modelling / Matching / QA / Documentation Lead
 
-**Owns:** React application, responsive layout, volunteer request form,
-request dashboard, shelter/resource views, API integration on the client
-side.
+**Owns:**
 
-Primary deliverables: - Mobile-friendly landing/dashboard. - Assistance
-request form with validation. - Request list/status view. -
-Shelter/resource availability view. - Loading, success, empty, and error
-states. - Frontend deployed to Amplify and connected to the backend.
+- Data model coordination.
+- Synthetic assistance and resource records.
+- Data consistency.
+- Functional and integration testing.
+- Documentation.
+- Demo planning.
+- Final submission coordination.
 
-## Member 3 --- AI / Bedrock Lead
+**Primary deliverables:**
 
-**Owns:** Bedrock feasibility check, prompt design, structured
-extraction, output validation, human-review interaction, fallback
-behaviour.
+- Agreed data structures.
+- Synthetic demonstration records.
+- Clear resource data labelling.
+- Test cases for report lifecycle and data consistency.
+- Validation of request status transitions.
+- Integration test coordination.
+- README and architecture documentation.
+- Security and privacy documentation coordination.
+- Demo script and submission checklist.
 
-Primary deliverables: - Selected model and region confirmed. - A small
-tested Bedrock invocation. - Strict JSON output schema. - Backend
-integration function for report interpretation. - Invalid/unsafe output
-handling. - Clear distinction between Bedrock-powered output and
-rule-based fallback.
+**Shared rule:** Every member must understand the complete application workflow. Ownership does not mean working independently without integration. Shared API changes must be agreed upon before implementation.
 
-## Member 4 --- Data / Matching / QA / Documentation Lead
-
-**Owns:** DynamoDB data model proposal, synthetic demo records,
-deterministic matching logic, test cases, privacy/safety documentation,
-demo coordination.
-
-Primary deliverables: - Data model and sample records. - Matching
-function with clear rules. - Test cases for matching and request
-status. - Synthetic data clearly labelled. - Privacy and limitations
-documentation. - README, architecture diagram, demo script, and final
-submission checklist.
-
-**Shared rule:** Each person must review the end-to-end application
-every day. These are ownership areas, not permission to work in
-isolation. Members must communicate blockers immediately.
-
-------------------------------------------------------------------------
+---
 
 # 8. FOUR-DAY EXECUTION PLAN
 
-The hackathon clock starts at the official opening time. The event rules
-require the project work to begin during the hackathon window. Planning,
-learning, environment setup, and reading documentation beforehand are
-different from implementing the project. Follow the official rules and
-do not pre-build the project.
+The hackathon runs from 17–20 December 2026. The team should prioritise one complete, demonstrable offline-to-online workflow rather than a large number of unfinished features.
 
-## DAY 1 --- THURSDAY, 17 DECEMBER
+The exact order can be adjusted based on actual progress, but shared interfaces must be agreed upon before separate components are integrated.
 
-### Goal: Agree on the interface and get the first complete local workflow working
+## DAY 1 — THURSDAY, 17 DECEMBER
 
-**Team-wide opening steps** 1. Confirm the hackathon has officially
-opened. 2. Re-read the official rules and submission requirements. 3.
-Create the GitHub repository now, not before the event opens. 4. Add all
-four members as collaborators. 5. Create a project board or GitHub
-issues. 6. Agree the MVP and freeze the feature list for Day 1. 7. Agree
-the API contract and data shape before separate implementation begins.
-8. Add `.gitignore` and `.env.example` immediately. 9. Create the first
-real commits. Do not manufacture commit history.
+### Goal: Establish the shared architecture and make local report capture work
 
-### Member 1 --- AWS / Backend
+### Team-wide opening steps
 
-1.  Create the backend folder and Python virtual environment.
-2.  Agree the first API endpoint with Member 2:
-    -   `POST /assistance-requests`
-    -   `GET /assistance-requests`
-    -   `GET /resources`
-    -   `PATCH /assistance-requests/{request_id}/status`
-3.  Implement a local Python handler/service for creating a request.
-4.  Define request validation: required need category, short
-    description, status, created time, and a safe location field.
-5.  Initially use local mock data or a small in-memory repository if
-    DynamoDB is not yet connected.
-6.  Return consistent JSON responses and error codes.
-7.  Write a short API contract in `docs/api-contract.md`.
-8.  Push the backend code and tell Member 2 the exact request/response
-    shape.
+1. Confirm that the hackathon has officially opened.
+2. Recheck the official rules and submission requirements.
+3. Confirm all four members have repository access.
+4. Confirm the current branch and Git workflow.
+5. Review `PROJECT_DIRECTION.md`.
+6. Review `API_CONTRACT_V2.md`.
+7. Review `IMPLEMENTATION_PLAN_HYBRID.md`.
+8. Agree on the initial event schema and shared interfaces.
+9. Confirm which member owns each implementation task.
+10. Create or update GitHub issues for the tasks.
 
-**Day 1 acceptance test:** A request can be submitted to the local
-backend and returned as JSON.
+Do not implement the V2 sync contract until the team has agreed on its interface.
 
-### Member 2 --- Frontend
+### Member 1 — Backend / AWS
 
-1.  Create the React + Vite + TypeScript application inside `frontend/`.
-2.  Remove unused starter content.
-3.  Build a simple responsive layout with:
-    -   Header and project name.
-    -   Volunteer request form.
-    -   Request list/dashboard.
-    -   Resource availability section.
-4.  Add form validation and clear success/error messages.
-5.  Initially connect to Member 1's local/mock API contract.
-6.  Do not build complex maps, animations, or elaborate design systems.
-7.  Test at desktop and mobile viewport sizes.
-8.  Push frontend code and document how to run it.
+1. Verify that the existing FastAPI application runs locally.
+2. Verify the existing endpoints:
+   - `GET /health`
+   - `POST /assistance-requests`
+   - `GET /assistance-requests`
+   - `GET /assistance-requests/{request_id}`
+   - `PATCH /assistance-requests/{request_id}/status`
+   - `GET /resources`
+3. Confirm the current request and resource data structures.
+4. Review the proposed V2 sync event contract with Members 2 and 4.
+5. Identify the validation requirements for event IDs, event types and payloads.
+6. Design the backend event-processing flow.
+7. Keep existing API endpoints functional.
+8. Document any backend dependencies or integration blockers.
+9. Do not begin AWS deployment before the architecture and billing checks are complete.
 
-**Day 1 acceptance test:** A user can fill in the form and see a
-successful submission state using the agreed API/mock response.
+**Day 1 acceptance test:** The existing FastAPI prototype runs locally and its current endpoints remain functional. The team has agreed on the proposed event structure or recorded unresolved questions.
 
-### Member 3 --- AI / Bedrock
+### Member 2 — Frontend / PWA
 
-1.  Read the project workflow and agree with Member 4 on the fields the
-    AI should extract.
-2.  Define a strict structured output schema, for example:
-    -   `language`
-    -   `summary`
-    -   `need_category`
-    -   `items_requested`
-    -   `location_text`
-    -   `missing_information`
-    -   `requires_human_review`
-3.  Do not make AI choose a real shelter or decide medical/emergency
-    severity.
-4.  Prepare prompt and validation files under `ai/`.
-5.  Check the chosen AWS region's Bedrock model catalogue and pricing.
-6.  Confirm that the account has permission to invoke the chosen model.
-7.  If safe and cost-approved, perform a minimal test invocation after
-    the team has approved it.
-8.  If Bedrock is unavailable, implement a clearly labelled
-    interface/stub and document the fallback plan. Do not spend all of
-    Day 1 fighting model permissions.
+1. Initialise the React + Vite + TypeScript application inside `frontend/`.
+2. Create a responsive volunteer-facing interface.
+3. Implement the assistance report form.
+4. Define the report fields with the backend team.
+5. Configure the PWA manifest and service worker for app-shell caching.
+6. Implement IndexedDB persistence for newly created reports.
+7. Generate a unique event ID for each newly created report.
+8. Display locally stored reports.
+9. Show a visible pending-sync state.
+10. Ensure report creation works when internet connectivity is unavailable.
 
-**Day 1 acceptance test:** The schema and prompt are agreed; the team
-knows whether Bedrock is available in the selected account/region.
+**Day 1 acceptance test:** A volunteer can create a synthetic report while offline and see it retained locally with a `PENDING_SYNC` state.
 
-### Member 4 --- Data / Matching / QA / Documentation
+### Member 3 — Network Resilience / Reliability / Security Testing
 
-1.  Agree with Member 1 on the initial request and resource data
-    structures.
-2.  Create clearly synthetic demo records for:
-    -   Shelters
-    -   Blankets/warm clothing
-    -   Food support
-    -   Volunteer availability
-3.  Label every sample record `DEMO DATA`.
-4.  Define a deterministic matching rule using need category, service
-    area, and available capacity.
-5.  Write at least five matching test scenarios, including no available
-    resource and insufficient capacity.
-6.  Write privacy and safety rules in `docs/privacy-and-safety.md`.
-7.  Create a simple architecture diagram draft in
-    `docs/architecture.md`.
-8.  Create GitHub issues for integration blockers and missing work.
+1. Review the complete offline-to-online workflow.
+2. Identify the network failure conditions that need to be tested.
+3. Define test scenarios for:
+   - Complete connectivity loss.
+   - Intermittent connectivity.
+   - Connection recovery.
+   - Delayed event delivery.
+   - Repeated event delivery.
+   - Failed synchronisation.
+4. Identify how the team will simulate network interruptions.
+5. Review the proposed event ID and idempotency requirements.
+6. Identify possible replay and duplicate-submission problems.
+7. Review the proposed authentication and authorisation requirements.
+8. Prepare a test-case document or GitHub issue list.
+9. Coordinate with Members 1 and 2 to ensure test scenarios reflect the actual design.
 
-**Day 1 acceptance test:** The team has one shared data contract,
-synthetic sample records, and a testable matching rule.
+**Day 1 acceptance test:** The team has an agreed set of network resilience and security test scenarios, with a repeatable way to execute them.
+
+### Member 4 — Data Modelling / QA / Documentation
+
+1. Coordinate with Member 1 to finalise the initial report data structure.
+2. Coordinate with Member 2 to ensure the frontend fields match the data structure.
+3. Review `API_CONTRACT_V2.md`.
+4. Prepare synthetic assistance reports.
+5. Prepare synthetic resource records.
+6. Label all sample records as `DEMO DATA`.
+7. Define the report lifecycle and permitted status transitions.
+8. Identify validation requirements for missing and malformed fields.
+9. Prepare test cases for report creation and data consistency.
+10. Update the README and project documentation to reflect actual progress.
+
+**Day 1 acceptance test:** The team has agreed data structures, synthetic records and an initial set of functional test cases.
 
 ### Day 1 team integration checkpoint
 
-At the end of Day 1: - \[ \] All four members' code is in GitHub. - \[
-\] Frontend and backend use the same API contract. - \[ \] Local request
-submission works. - \[ \] Sample resources are available. - \[ \]
-Bedrock availability is known or a fallback is agreed. - \[ \] No
-secrets or real vulnerable-person data are committed.
+- [ ] Existing FastAPI prototype runs locally.
+- [ ] Frontend can create reports.
+- [ ] Reports persist locally.
+- [ ] Offline report creation has been demonstrated.
+- [ ] Every new report has a stable event ID.
+- [ ] The proposed sync event structure has been reviewed.
+- [ ] Network test scenarios are documented.
+- [ ] Synthetic data is labelled.
+- [ ] No credentials or real vulnerable-person information are committed.
 
-------------------------------------------------------------------------
+---
 
-## DAY 2 --- FRIDAY, 18 DECEMBER
+## DAY 2 — FRIDAY, 18 DECEMBER
 
-### Goal: Deploy the core application on AWS
+### Goal: Implement the synchronisation mechanism and duplicate protection
 
-### Member 1 --- AWS / Backend
+### Member 1 — Backend / AWS
 
-1.  Confirm the AWS account, region, credits, and budget again.
-2.  Create the DynamoDB table(s) using the simplest workable design.
-3.  Create the Lambda function(s) for request creation, listing,
-    resource listing, and status updates.
-4.  Configure the Lambda execution role with only the DynamoDB
-    permissions required by the application.
-5.  Create the API Gateway HTTP API and connect the routes to Lambda.
-6.  Configure CORS for the Amplify frontend origin. Do not use
-    unrestricted CORS in the final version if a specific frontend origin
-    can be configured.
-7.  Deploy the backend.
-8.  Test each endpoint with Postman/Bruno/curl.
-9.  Open CloudWatch Logs and verify that the Lambda invocation is
-    visible.
-10. Share the API base URL with Member 2 through the team's agreed
-    secure channel. API URLs are not secret, but credentials are.
+1. Implement the proposed sync endpoint after team approval of the contract.
+2. Add server-side event validation.
+3. Validate event IDs, event types, schema versions and payloads.
+4. Implement idempotent event processing.
+5. Ensure repeated delivery of the same event does not create duplicate records.
+6. Return a duplicate acknowledgement for an already processed event with the same payload.
+7. Reject reuse of an event ID with a different payload.
+8. Use appropriate success and conflict responses.
+9. Add backend tests for first-time and repeated event delivery.
+10. Retain existing FastAPI endpoints and verify that they still work.
 
-**Day 2 acceptance test:** A deployed API can create and retrieve a
-request stored in DynamoDB.
+**Day 2 acceptance test:** The backend accepts a valid event, recognises repeated delivery of the same event and rejects conflicting reuse of its event ID.
 
-### Member 2 --- Frontend
+### Member 2 — Frontend / PWA
 
-1.  Replace the local/mock API with the deployed API base URL.
-2.  Keep environment-specific URLs in frontend environment
-    configuration, not scattered through source files.
-3.  Implement:
-    -   Submit request
-    -   List requests
-    -   View available resources
-    -   Update/display request status as supported by the API
-4.  Add loading indicators and user-friendly errors for API failures.
-5.  Ensure no AWS secret keys or privileged credentials are included in
-    browser code.
-6.  Deploy the frontend using Amplify Hosting, connecting the GitHub
-    repository/branch.
-7.  Verify the Amplify URL from a separate browser session.
-8.  Test the application on a phone-sized viewport and a desktop
-    browser.
+1. Complete IndexedDB persistence.
+2. Implement retrieval of pending events.
+3. Add a visible Sync Now action.
+4. Implement sending queued events to the backend.
+5. Reuse the original event ID during retries.
+6. Update local state only after a valid server acknowledgement.
+7. Display `SYNCING`, `SYNCED` and `SYNC_FAILED` states.
+8. Retain events after failed network requests.
+9. Add retry handling.
+10. Display useful error messages when synchronisation fails.
+11. Test the complete offline capture and online synchronisation sequence.
 
-**Day 2 acceptance test:** The public Amplify URL can submit a request
-that is stored by the deployed AWS backend.
+**Day 2 acceptance test:** A locally stored report can be synchronised with the backend, and the frontend accurately reflects its acknowledgement or failure state.
 
-### Member 3 --- AI / Bedrock
+### Member 3 — Network Resilience / Reliability / Security Testing
 
-1.  Confirm Bedrock region and model access again.
-2.  Confirm the model's input/output limits and current pricing.
-3.  Implement a small backend-side Bedrock invocation function. Do not
-    call Bedrock directly from the public browser.
-4.  Send only the minimum report text needed for extraction.
-5.  Ask for structured output matching the agreed schema.
-6.  Parse the response and validate every field.
-7.  Reject malformed JSON, unexpected categories, missing fields, and
-    overlong outputs.
-8.  Ensure the result is marked `requires_human_review: true`.
-9.  Add timeouts and graceful error handling.
-10. If the model cannot be used, return a clear "AI interpretation
-    unavailable" response and use the deterministic fallback.
+1. Test report creation with connectivity disabled.
+2. Test synchronisation after connectivity is restored.
+3. Test interrupted synchronisation.
+4. Test repeated delivery using the same event ID.
+5. Verify that duplicate delivery does not create additional records.
+6. Test conflicting payloads using an existing event ID.
+7. Test delayed delivery of queued events.
+8. Verify that failed events remain available for retry.
+9. Record test results and observed failures.
+10. Report backend or frontend defects to the responsible member.
 
-**Day 2 acceptance test:** A backend-side test can call Bedrock and
-return validated structured output, or the documented fallback is
-functioning.
+**Day 2 acceptance test:** The application has been tested under connectivity loss, recovery, failed synchronisation and repeated event delivery.
 
-### Member 4 --- Data / Matching / QA / Documentation
+### Member 4 — Data Modelling / QA / Documentation
 
-1.  Finalise the DynamoDB data model with Member 1.
-2.  Prepare seed data in a repeatable JSON format.
-3.  Implement the deterministic matching function and tests.
-4.  Ensure matching does not treat unavailable capacity as available.
-5.  Test:
-    -   Matching resource exists.
-    -   No resource matches.
-    -   Capacity is zero.
-    -   Request category is missing.
-    -   Duplicate request is submitted.
-    -   Request is already closed.
-6.  Review the public interface for accidental personal-data exposure.
-7.  Update the architecture diagram to show the real AWS services
-    actually deployed.
-8.  Document how sample data is generated and why it is synthetic.
+1. Validate the event structure against the approved contract.
+2. Test valid and invalid event payloads.
+3. Test missing event IDs and unsupported event types.
+4. Test malformed data and unexpected values.
+5. Verify that duplicate events do not create duplicate logical reports.
+6. Verify the report status lifecycle.
+7. Prepare test data for stale updates and version conflicts.
+8. Review backend responses for consistency.
+9. Update API documentation if the team has approved any schema changes.
+10. Record the actual implementation status in the progress logs.
 
-**Day 2 acceptance test:** Matching tests pass and the deployed system's
-data model matches the documentation.
+**Day 2 acceptance test:** Event validation, duplicate handling and data consistency tests have been executed and documented.
 
 ### Day 2 team integration checkpoint
 
--   [ ] Amplify frontend is deployed.
--   [ ] API Gateway routes reach Lambda.
--   [ ] Lambda reads/writes DynamoDB.
--   [ ] CloudWatch shows actual invocations.
--   [ ] Frontend can submit and retrieve real demo requests through AWS.
--   [ ] No secrets are in GitHub or frontend bundles.
--   [ ] Current spend/credits have been checked.
+- [ ] Approved sync endpoint is implemented.
+- [ ] Frontend sends pending events.
+- [ ] Backend validates incoming events.
+- [ ] Event IDs remain stable during retries.
+- [ ] Duplicate delivery is handled correctly.
+- [ ] Conflicting payload reuse is rejected.
+- [ ] Failed synchronisation does not delete local events.
+- [ ] Existing FastAPI endpoints remain functional.
+- [ ] Tests and results are recorded.
 
-------------------------------------------------------------------------
+---
 
-## DAY 3 --- SATURDAY, 19 DECEMBER
+## DAY 3 — SATURDAY, 19 DECEMBER
 
-### Goal: Complete the end-to-end workflow and add the AI-assisted feature
+### Goal: Complete the end-to-end workflow, integrate cloud services and validate security
 
-### Member 1 --- AWS / Backend
+### Member 1 — Backend / AWS
 
-1.  Review all backend endpoints and standardise error responses.
-2.  Add request status transitions and validation.
-3.  Add request identifiers and timestamps.
-4.  Add idempotency/duplicate-submission protection where feasible.
-5.  Tighten IAM policies and API permissions.
-6.  Restrict CORS to the deployed frontend origin.
-7.  Review CloudWatch logs for errors and remove unnecessary sensitive
-    data from logs.
-8.  Help Member 3 integrate Bedrock with the request workflow.
-9.  Test the complete deployed path from frontend to API Gateway,
-    Lambda, DynamoDB, and back.
-10. Write down the actual AWS resources and their purpose for the demo.
+1. Review the complete backend event-processing implementation.
+2. Add or refine report versioning.
+3. Implement expected-version checks for status updates where agreed.
+4. Return a conflict response for stale updates.
+5. Implement or integrate authentication.
+6. Enforce role checks on privileged backend operations.
+7. Prepare the AWS deployment architecture.
+8. Configure API Gateway and Lambda if the team is ready for cloud deployment.
+9. Configure DynamoDB persistence.
+10. Configure least-privilege IAM permissions.
+11. Enable CloudWatch logging.
+12. Test backend integration with the deployed or local frontend.
+13. Avoid logging sensitive report content unnecessarily.
 
-**Day 3 acceptance test:** The deployed system supports request
-submission, retrieval, matching response, and status update.
+**Day 3 acceptance test:** The integrated backend supports event ingestion, duplicate protection, status validation and appropriate access controls. The team has a verified deployment path or a working local fallback.
 
-### Member 2 --- Frontend
+### Member 2 — Frontend / PWA
 
-1.  Complete the request dashboard and resource list.
-2.  Add a human-review step showing the extracted report fields before
-    submission/assignment.
-3.  Show matching suggestions with an explicit "suggested" label.
-4.  Show request states clearly: Pending, Reviewed, Assigned, Assisted,
-    Closed.
-5.  Add useful empty/loading/error states.
-6.  Add a clear note that demo records are synthetic and availability is
-    not a real-time guarantee.
-7.  If time allows, add basic offline shell caching or a locally queued
-    draft. Do not risk the working online flow for an unfinished offline
-    feature.
-8.  Test on a real mobile browser if available.
-9.  Fix layout and accessibility issues: labels, contrast, keyboard
-    navigation, and readable text.
+1. Complete the volunteer report-creation interface.
+2. Complete the pending-sync queue.
+3. Integrate the frontend with the backend sync endpoint.
+4. Display the current connection and synchronisation state.
+5. Implement manual retry.
+6. Handle duplicate acknowledgements correctly.
+7. Add the coordinator-facing report list.
+8. Add status display and update functionality according to the approved permissions.
+9. Show useful empty, loading, success and error states.
+10. Verify that the application remains usable after connectivity is interrupted.
+11. Test the application at desktop and mobile viewport sizes.
+12. Ensure no privileged AWS credentials are included in browser code.
 
-**Day 3 acceptance test:** A user can understand the request lifecycle
-without needing a developer to explain the screen.
+**Day 3 acceptance test:** A volunteer can create a report offline, synchronise it later and view its updated state through the integrated application.
 
-### Member 3 --- AI / Bedrock
+### Member 3 — Network Resilience / Reliability / Security Testing
 
-1.  Integrate Bedrock extraction with the backend request-creation
-    workflow.
-2.  Keep the AI output separate from the original user-submitted report.
-3.  Validate output against the JSON schema.
-4.  Add a human confirmation step before the structured result is used.
-5.  Test at least:
-    -   English report.
-    -   Another language the team can reliably evaluate.
-    -   Incomplete report.
-    -   Ambiguous report.
-    -   Irrelevant/non-assistance text.
-    -   Malformed or unexpected model output.
-6.  Ensure the model does not invent a shelter, capacity, location, or
-    confirmed responder.
-7.  Add a fallback for Bedrock errors, rate limits, or unavailable
-    models.
-8.  Record the exact model identifier and region in the project
-    documentation if appropriate.
-9.  Keep prompts and output schemas in GitHub; never commit credentials
-    or private user data.
-10. Prepare a short explanation of what Bedrock does and what remains
-    human-controlled.
+1. Perform repeated connectivity interruption tests.
+2. Test delayed event delivery.
+3. Test failed requests followed by successful retries.
+4. Verify that repeated events are not processed more than once.
+5. Test stale updates and conflict handling.
+6. Test unauthorised attempts to access coordinator-only operations.
+7. Test malformed event payloads.
+8. Verify that the backend, rather than only the frontend, enforces access restrictions.
+9. Record synchronisation success and failure results.
+10. Measure useful reliability indicators, such as:
+    - Events successfully synchronised.
+    - Duplicate events safely handled.
+    - Failed attempts recovered after retry.
+    - Time taken for queued events to synchronise after connectivity returns.
+11. Prepare screenshots or logs showing actual test evidence.
+12. Report unresolved reliability or security issues.
 
-**Day 3 acceptance test:** A report can be interpreted by Bedrock,
-validated, shown for human confirmation, and passed into the existing
-workflow. If not, the fallback is clearly labelled and works.
+**Day 3 acceptance test:** The team has repeatable evidence that the application handles connectivity interruption, retry, duplicate delivery and unauthorised operations correctly.
 
-### Member 4 --- Data / Matching / QA / Documentation
+### Member 4 — Data Modelling / QA / Documentation
 
-1.  Run the full test suite against the integrated backend.
-2.  Verify matching results against expected outcomes.
-3.  Test role/permission boundaries if Cognito is implemented.
-4.  Test malformed inputs, very long text, empty values, duplicate
-    submissions, and unavailable resources.
-5.  Review privacy and safety wording with all team members.
-6.  Create a concise README with:
-    -   Problem
-    -   Solution
-    -   Target users
-    -   Workflow
-    -   Architecture
-    -   AWS services and what each one does
-    -   AI use and safeguards
-    -   Local setup
-    -   Deployment overview
-    -   Demo-data disclaimer
-    -   Limitations
-    -   Team contributions
-    -   Credits/licences
-7.  Prepare the demo script and shot list.
-8.  Capture screenshots of the deployed app and AWS console evidence,
-    avoiding account IDs, personal details, credentials, or
-    billing-sensitive information.
+1. Run the functional test suite against the integrated application.
+2. Verify report creation and retrieval.
+3. Verify status transitions.
+4. Test stale-update scenarios.
+5. Test duplicate logical records.
+6. Verify that synthetic resource data is clearly labelled.
+7. Check that public views do not expose sensitive information.
+8. Verify that the documented API matches the actual implementation.
+9. Update the architecture documentation to show only services actually deployed or tested.
+10. Prepare the README sections covering:
+    - Problem.
+    - Solution.
+    - Target users.
+    - Offline-first workflow.
+    - Architecture.
+    - Networking resilience.
+    - Security controls.
+    - AWS services.
+    - Local setup.
+    - Testing instructions.
+    - Limitations.
+11. Prepare the demo script.
+12. Coordinate the final acceptance checklist with all members.
 
-**Day 3 acceptance test:** The README and test evidence accurately
-describe the working application, not planned features.
+**Day 3 acceptance test:** Functional and integration testing has been completed, and the documentation accurately describes the working implementation.
 
 ### Day 3 team integration checkpoint
 
--   [ ] One full workflow works from the public frontend.
--   [ ] Bedrock is genuinely invoked if the team claims an AI feature.
--   [ ] AI output is validated and human-reviewed.
--   [ ] Deterministic matching works.
--   [ ] Privacy and synthetic-data disclaimers are visible.
--   [ ] README reflects implemented features only.
--   [ ] No critical bugs remain unresolved.
+- [ ] Offline report creation works.
+- [ ] Local persistence works.
+- [ ] Synchronisation works after connectivity returns.
+- [ ] Duplicate events do not create duplicate reports.
+- [ ] Failed synchronisation can be retried.
+- [ ] Stale updates are handled appropriately.
+- [ ] Coordinator-only actions are protected.
+- [ ] Backend integration works.
+- [ ] CloudWatch logs are available if cloud deployment is completed.
+- [ ] Reliability and security test evidence is recorded.
+- [ ] README reflects implemented features only.
 
-------------------------------------------------------------------------
+---
 
-## DAY 4 --- SUNDAY, 20 DECEMBER
+## DAY 4 — SUNDAY, 20 DECEMBER
 
-### Goal: Stabilise, record the demo, and submit before the deadline
+### Goal: Stabilise the application, prepare the demonstration and submit
 
-**Do not add major new features on Day 4.** Prioritise reliability and a
-clear demonstration.
+Do not introduce major new features on Day 4. Prioritise reliability, testing, documentation and a clear demonstration.
 
-### Member 1 --- AWS / Backend
+### Member 1 — Backend / AWS
 
-1.  Freeze backend features.
-2.  Run the deployed API smoke tests.
-3.  Check Lambda errors, API Gateway responses, DynamoDB records, and
-    CloudWatch logs.
-4.  Verify the public frontend can reach the API.
-5.  Check IAM permissions and ensure no temporary broad permissions
-    remain.
-6.  Confirm there are no unused high-cost resources.
-7.  Review Billing, credits, budget status, and Free Tier usage.
-8.  Write the final AWS architecture/service list.
-9.  Be ready to show a real Lambda invocation and DynamoDB record in the
-    demo, without exposing sensitive account information.
+1. Freeze backend feature development.
+2. Run final backend smoke tests.
+3. Verify event ingestion and duplicate handling.
+4. Verify report retrieval and status updates.
+5. Verify authentication and server-side authorisation.
+6. Review IAM permissions.
+7. Verify CloudWatch logs and investigate critical errors.
+8. Check DynamoDB records for consistency.
+9. Verify that the deployed frontend can reach the backend.
+10. Review AWS resource usage and current billing.
+11. Delete unused resources where appropriate.
+12. Prepare the backend and AWS portion of the demonstration.
 
-**Day 4 acceptance test:** Deployed AWS backend is stable and the team
-can show actual AWS execution.
+**Day 4 acceptance test:** The backend is stable, and the team can demonstrate actual backend processing and cloud services where deployed.
 
-### Member 2 --- Frontend
+### Member 2 — Frontend / PWA
 
-1.  Freeze the frontend feature set.
-2.  Test every visible button and form.
-3.  Test the demo workflow from a fresh browser session.
-4.  Fix broken links, overflow, spelling, and layout issues.
-5.  Ensure loading, error, and empty states do not look broken.
-6.  Verify the Amplify deployment is the latest intended commit.
-7.  Prepare the browser tabs and exact sequence for the demo recording.
-8.  Do not add untested features immediately before recording.
+1. Freeze frontend feature development.
+2. Test report creation from a fresh browser session.
+3. Test report creation while offline.
+4. Test the pending-sync queue.
+5. Test synchronisation after reconnection.
+6. Test retry and error states.
+7. Verify that successful synchronisation updates the UI correctly.
+8. Verify that the coordinator interface displays the correct report state.
+9. Fix broken buttons, layout issues and error messages.
+10. Verify mobile and desktop usability.
+11. Prepare the exact frontend sequence for the demo recording.
 
-**Day 4 acceptance test:** The public application is easy to understand
-and the full user journey can be recorded without manual code changes.
+**Day 4 acceptance test:** The frontend can demonstrate the complete offline-to-online workflow without manual code changes or unreliable workarounds.
 
-### Member 3 --- AI / Bedrock
+### Member 3 — Network Resilience / Reliability / Security Testing
 
-1.  Freeze prompts and model settings.
-2.  Run the exact report that will be used in the demo.
-3.  Confirm Bedrock is invoked successfully in the deployed environment.
-4.  Confirm the returned structure is valid and the human-review step is
-    visible.
-5.  Prepare a backup demo report and a clearly labelled fallback in case
-    model invocation fails during recording.
-6.  Ensure the team does not claim AI capabilities that are not visible
-    in the submitted demo.
-7.  Provide a concise explanation of model use, validation, and
-    limitations for the README/video.
+1. Freeze the test scenarios.
+2. Run the final connectivity-loss and recovery tests.
+3. Run duplicate-event tests.
+4. Run failed-sync and retry tests.
+5. Verify stale-update conflict handling.
+6. Verify role-based access restrictions.
+7. Confirm that no unauthorised operation succeeds.
+8. Record the final test results.
+9. Prepare concise reliability measurements.
+10. Capture screenshots or logs that demonstrate the tests.
+11. Identify any limitations that must be disclosed in the final presentation.
 
-**Day 4 acceptance test:** The AI demonstration is reproducible, or the
-team has a transparent fallback and does not misrepresent it.
+**Day 4 acceptance test:** The team has final reliability and security test evidence and can explain the limitations honestly.
 
-### Member 4 --- QA / Documentation / Submission Lead
+### Member 4 — QA / Documentation / Submission Lead
 
-1.  Run the final acceptance checklist with all members.
-2.  Confirm the GitHub repository is public if the event requires a
-    public repository.
-3.  Confirm README links and setup steps work.
-4.  Confirm the repository contains no `.env`, credentials, API keys,
-    private documents, or real vulnerable-person records.
-5.  Confirm each external library, model, dataset, API, and AI coding
-    tool is credited as required.
-6.  Check that Git commit history reflects genuine work during the
-    event.
-7.  Coordinate the three-minute demo recording.
-8.  Upload the video to YouTube as public or unlisted, according to
-    event rules.
-9.  Open the video link in a signed-out/private browser to verify that
-    judges can view it.
-10. Complete the hackathon submission form once for the team.
-11. Verify the form's confirmation page/email and save the confirmation.
-12. Do not wait until the final minute. Submit with a time buffer.
+1. Run the final application acceptance checklist.
+2. Verify that the README contains accurate setup instructions.
+3. Verify all documentation links.
+4. Check that no `.env` files, AWS credentials or private records are committed.
+5. Verify that demo data is labelled.
+6. Confirm that every member's contributions are documented.
+7. Prepare the final demo script.
+8. Coordinate the three-minute demonstration recording.
+9. Verify that the video is accessible to judges.
+10. Check the final GitHub repository visibility requirements.
+11. Complete the hackathon submission form.
+12. Verify the submission confirmation.
+13. Ensure the team submits before the deadline.
 
-**Day 4 acceptance test:** Public repository, working demo video,
-accurate write-up, and submission confirmation are all available.
+**Day 4 acceptance test:** The repository, documentation, demonstration and submission are complete and accurate.
 
 ### Day 4 final team checklist
 
--   [ ] Public GitHub repository is accessible.
--   [ ] README is complete and truthful.
--   [ ] Demo video is no longer than the event's maximum duration.
--   [ ] Video is accessible to viewers who are not signed into the
-    team's account.
--   [ ] Video shows the actual application workflow.
--   [ ] Video shows AWS services genuinely being used.
--   [ ] AI is shown only if it actually works.
--   [ ] Limitations and synthetic-data status are stated.
--   [ ] All four members' contributions are documented.
--   [ ] No secrets or sensitive records are exposed.
--   [ ] Hackathon submission form has been submitted.
--   [ ] Submission confirmation has been saved.
--   [ ] AWS resources and costs have been reviewed.
+- [ ] Volunteer report creation works.
+- [ ] Offline persistence works.
+- [ ] Pending-sync queue is visible.
+- [ ] Synchronisation works after connectivity returns.
+- [ ] Duplicate-event protection works.
+- [ ] Failed synchronisation and retry are demonstrated.
+- [ ] Access restrictions are tested.
+- [ ] Reliability test results are available.
+- [ ] AWS services are demonstrated only if genuinely deployed.
+- [ ] README and documentation are accurate.
+- [ ] Synthetic data is clearly labelled.
+- [ ] All four members' contributions are documented.
+- [ ] No secrets or sensitive records are exposed.
+- [ ] Demo video is accessible.
+- [ ] Hackathon submission is complete.
+- [ ] AWS resources and costs have been reviewed.
 
-------------------------------------------------------------------------
+---
 
-# 9. API CONTRACT --- START SIMPLE AND KEEP IT CONSISTENT
+# 9. API CONTRACT AND DATA EXCHANGE
 
-The team must agree the contract before separate components are built.
-The exact schema may be refined, but all four members must update the
-same document when it changes.
+The API contract must be agreed upon before separate frontend and backend components are integrated.
 
-## 9.1 Example assistance request
+The authoritative proposed synchronisation contract is:
 
-``` json
+`docs/API_CONTRACT_V2.md`
+
+The existing prototype and the proposed V2 contract must be treated as separate implementation stages.
+
+## 9.1 Existing FastAPI prototype
+
+The current FastAPI prototype provides:
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/assistance-requests` | Create an assistance request |
+| GET | `/assistance-requests` | List requests |
+| GET | `/assistance-requests/{request_id}` | Retrieve one request |
+| PATCH | `/assistance-requests/{request_id}/status` | Update request status |
+| GET | `/resources` | List resource records |
+
+The existing prototype uses in-memory storage. Data may be lost when the server restarts.
+
+These endpoints must remain functional while the new synchronisation workflow is developed.
+
+Do not describe the prototype as a deployed or production-ready backend.
+
+## 9.2 Proposed V2 synchronisation endpoint
+
+The proposed endpoint is:
+
+`POST /v1/sync/events`
+
+The event should contain:
+
+- `event_id`: Unique client-generated event identifier.
+- `event_type`: Type of event being submitted.
+- `schema_version`: Event schema version.
+- `client_timestamp`: Time recorded by the client.
+- `payload`: Event-specific data.
+
+An illustrative request:
+
+```json
 {
-  "request_id": "demo-req-001",
-  "description": "A person near the bus stand needs a warm blanket.",
-  "need_category": "blanket",
-  "items_requested": ["blanket"],
-  "location_text": "Demo Bus Stand Area",
-  "language": "en",
-  "status": "PENDING_REVIEW",
-  "is_demo_data": true,
-  "created_at": "2026-12-17T10:00:00Z"
+  "event_id": "demo-event-001",
+  "event_type": "ASSISTANCE_REQUEST_CREATED",
+  "schema_version": 1,
+  "client_timestamp": "2026-12-17T10:00:00Z",
+  "payload": {
+    "description": "A person needs a warm blanket.",
+    "need_category": "blanket",
+    "location_text": "Demo Bus Stand Area",
+    "is_demo_data": true
+  }
 }
 ```
 
-This is an example only. Use generated demo IDs and synthetic locations.
-Do not place a real person's name, phone number, or precise location in
-the public demo.
+This example is illustrative. The exact schema and field requirements must follow the approved `API_CONTRACT_V2.md`.
 
-## 9.2 Example resource record
+## 9.3 Idempotency behaviour
 
-``` json
-{
-  "resource_id": "demo-resource-001",
-  "resource_type": "blanket",
-  "display_name": "Demo blanket stock",
-  "service_area": "Demo Bus Stand Area",
-  "available_quantity": 10,
-  "availability_status": "DEMO_AVAILABLE",
-  "is_demo_data": true
-}
-```
+The proposed backend behaviour is:
 
-## 9.3 Suggested routes
+| Situation | Expected behaviour |
+|---|---|
+| New event ID and valid payload | Process the event |
+| Same event ID and same payload | Acknowledge duplicate without creating another record |
+| Same event ID and different payload | Reject with a conflict response |
+| Invalid event | Reject with a validation error |
+| Temporary server/network failure | Client retains event for retry |
 
-  --------------------------------------------------------------------------------------------
-  Method                  Route                                        Purpose
-  ----------------------- -------------------------------------------- -----------------------
-  POST                    `/assistance-requests`                       Create a request
+A retry must reuse the original event ID.
 
-  GET                     `/assistance-requests`                       List requests
+Do not generate a new event ID for every retry.
 
-  GET                     `/assistance-requests/{request_id}`          Get one request
+## 9.4 Version and conflict handling
 
-  PATCH                   `/assistance-requests/{request_id}/status`   Update request status
+For updates to existing reports:
 
-  GET                     `/resources`                                 List available
-                                                                       resources
+- Maintain a server-side version number.
+- Include the expected version in an update.
+- Reject stale updates when the expected version does not match.
+- Return a clear conflict response.
+- Allow the client to refresh the latest report before attempting another update.
 
-  POST                    `/interpret-report`                          Optional Bedrock
-                                                                       interpretation endpoint
-  --------------------------------------------------------------------------------------------
+The exact versioning fields and response format must be defined in the approved V2 contract.
 
-Do not expose an unauthenticated public endpoint that lets anyone update
-a request to "assisted" or change shelter capacity. Add
-authentication/authorisation before treating those actions as trusted.
+## 9.5 Authentication and authorisation
 
-------------------------------------------------------------------------
+The backend must not trust client-side role information.
 
-# 10. SECURITY, PRIVACY, AND COST RULES
+- Volunteer operations must be restricted to authenticated volunteers.
+- Coordinator operations must require coordinator permissions.
+- Privileged status changes must be checked by the backend.
+- The frontend may hide unavailable actions, but this is not a substitute for server-side authorisation.
+
+Do not expose unauthenticated public endpoints that allow arbitrary status changes.
+
+## 9.6 API implementation rule
+
+Before implementing or changing a shared endpoint:
+
+1. Discuss the change with the affected team members.
+2. Update `API_CONTRACT_V2.md`.
+3. Confirm the request and response structure.
+4. Implement the change.
+5. Update frontend and backend integration tests.
+6. Record the decision in `docs/decisions.md` if it affects the architecture.
+
+The proposed V2 contract requires team approval before implementation.
+
+---
+
+# 10. SECURITY, PRIVACY AND COST RULES
 
 ## 10.1 Secrets and GitHub
 
-Never commit: - AWS root password or MFA recovery codes. - AWS access
-key IDs or secret access keys. - `.env` files containing credentials. -
-Bedrock/API credentials. - Payment details. - Private student
-verification documents. - Personal information about vulnerable
-people. - Private shelter records without permission.
+Never commit:
 
-Use `.env.example` with placeholder values only. Add `.env` to
-`.gitignore`. If a secret is accidentally pushed, revoke/rotate it
-immediately; deleting it in a later commit does not make the leaked
-secret safe.
+- AWS root passwords or MFA recovery codes.
+- AWS access key IDs or secret access keys.
+- `.env` files containing credentials.
+- Bedrock or API credentials.
+- Payment details.
+- Private student verification documents.
+- Personal information about vulnerable people.
+- Private shelter records without permission.
 
-## 10.2 AWS permissions
+Use `.env.example` with placeholder values only.
 
--   Do not use the root user for application development.
--   Do not attach `AdministratorAccess` to application Lambda roles.
--   Give Lambda only the specific DynamoDB actions and table resources
-    it needs.
--   Keep Bedrock invocation permissions limited to the intended model
-    where feasible.
--   Keep S3 buckets private unless there is a documented reason
-    otherwise.
--   Do not put AWS credentials in React/browser code.
--   Review IAM changes before deployment.
+Keep `.env` in `.gitignore`.
 
-## 10.3 Cost controls
+If a secret is accidentally pushed, revoke or rotate it immediately. Removing it in a later commit does not make the exposed secret safe.
 
--   Check the budget and credits before creating resources.
--   Avoid NAT Gateways, load balancers, always-on EC2 instances, and
-    large provisioned databases for this MVP unless absolutely
-    necessary.
--   Prefer serverless services and small demo workloads.
--   Bedrock model calls can incur charges; test with short inputs and
-    limited calls.
--   Do not assume all services or model calls are covered by promotional
-    credits.
--   Delete unused resources after the hackathon if the team does not
-    intend to keep the demo online.
--   Check the account's actual billing view rather than relying on
-    estimates alone.
+## 10.2 Backend security
 
-## 10.4 Responsible AI
+- Validate every incoming event on the backend.
+- Do not trust client-provided role information.
+- Enforce authorisation on privileged operations.
+- Validate event IDs and payload structure.
+- Prevent duplicate event processing.
+- Reject conflicting reuse of event IDs.
+- Apply version checks to updates where implemented.
+- Use appropriate error responses.
+- Avoid exposing internal errors or sensitive information to clients.
 
--   Bedrock extracts and summarises information; it does not decide who
-    deserves help.
--   Do not use AI to diagnose medical conditions.
--   Do not let AI autonomously dispatch responders or confirm shelter
-    capacity.
--   Display extracted fields for human confirmation.
--   Validate model output before storing or using it.
--   Do not send unnecessary personal data to the model.
--   Keep a deterministic fallback and label it honestly.
+## 10.3 Offline storage security
 
-------------------------------------------------------------------------
+- Store only the information required for the prototype.
+- Avoid collecting sensitive personal information.
+- Do not treat data stored in IndexedDB as trusted.
+- Revalidate all events when they reach the backend.
+- Do not assume that a locally stored event has been successfully processed by the server.
+- Do not silently discard queued events.
+- Make synchronisation state visible to the user.
 
-# 11. THREE-MINUTE DEMO VIDEO PLAN
+## 10.4 Network and replay protection
 
-The event judges evaluate the submitted material. Do not rely on
-features that are not shown in the video.
+- Repeated delivery must not create duplicate logical reports.
+- Reuse event IDs during retries.
+- Validate event payloads on every request.
+- Reject an event ID reused with a different payload.
+- Check versions when processing updates.
+- Log relevant event-processing outcomes.
+- Avoid logging sensitive report content unnecessarily.
 
-  -----------------------------------------------------------------------
-  Time                    What to show            Who can narrate
-  ----------------------- ----------------------- -----------------------
-  0:00--0:20              The cold-wave           Member 4
-                          assistance coordination 
-                          problem and intended    
-                          users                   
+## 10.5 AWS permissions
 
-  0:20--0:50              Volunteer submits a     Member 2
-                          synthetic assistance    
-                          report                  
+- Do not use the root user for normal application development.
+- Do not attach `AdministratorAccess` to application Lambda roles.
+- Give Lambda only the permissions required by the application.
+- Restrict access to the relevant DynamoDB tables.
+- Keep S3 buckets private unless there is a documented reason otherwise.
+- Do not put AWS credentials in React/browser code.
+- Review IAM changes before deployment.
+- Use GitHub Actions OIDC instead of long-lived AWS keys if CI/CD is implemented.
 
-  0:50--1:15              Bedrock interprets the  Member 3
-                          report; show structured 
-                          output and human review 
-                          (only if working)       
+## 10.6 Cost controls
 
-  1:15--1:50              Resource matching and   Member 4
-                          available demo          
-                          resources               
+- Check credits and budgets before creating AWS resources.
+- Avoid NAT Gateways, load balancers, always-on EC2 instances and large provisioned databases unless absolutely necessary.
+- Prefer small serverless workloads.
+- Check the costs of API Gateway, Lambda, DynamoDB, Amplify, CloudWatch and optional services.
+- Bedrock model calls can incur charges. Test with short inputs and limited calls if the optional feature is approved.
+- Do not assume all services are covered by promotional credits.
+- Delete unused resources after the hackathon if they are no longer needed.
+- Review the actual AWS billing interface rather than relying only on estimates.
 
-  1:50--2:15              Request status changes  Member 2
-                          through the workflow    
+## 10.7 Responsible AI
 
-  2:15--2:40              Show actual AWS         Member 1
-                          services: Amplify, API  
-                          Gateway, Lambda,        
-                          DynamoDB, CloudWatch,   
-                          and Bedrock if used     
+If Bedrock is implemented:
 
-  2:40--3:00              Impact, limitations,    Member 4
-                          synthetic data, and     
-                          future work             
-  -----------------------------------------------------------------------
+- Use synthetic volunteer reports for demonstration.
+- Use AI only for optional structured-field or category suggestions.
+- Validate the returned output.
+- Require human review.
+- Do not allow AI to decide urgency, medical severity, dispatch, allocation or resource availability.
+- Do not send unnecessary personal information to the model.
+- Clearly distinguish actual model output from deterministic fallback behaviour.
+- Never claim an AI feature is implemented unless the model has genuinely been invoked and tested.
 
-### Recording rules
+---
 
--   Use a clean browser profile with no personal tabs or notifications.
--   Use synthetic records only.
--   Show the deployed application, not only slides or screenshots.
--   Show AWS working, not just AWS logos or an architecture diagram.
--   Do not expose AWS account IDs, email addresses, credentials, billing
-    details, or private console information.
--   Keep the video within the event's stated limit.
--   Upload to YouTube as public or unlisted, then test in a signed-out
-    browser.
--   Do not claim live partnerships, real-time capacity, or production
-    emergency response unless those are genuinely implemented and
-    verified.
+# 11. THREE-MINUTE DEMONSTRATION VIDEO PLAN
 
-------------------------------------------------------------------------
+The demonstration should show the actual offline-first workflow and the engineering contribution behind it.
+
+Do not rely on features that are not implemented and tested.
+
+| Time | What to demonstrate | Suggested narrator |
+|---|---|---|
+| 0:00–0:20 | Problem: assistance coordination when field connectivity is unreliable | Member 4 |
+| 0:20–0:45 | Volunteer creates a synthetic report while offline | Member 2 |
+| 0:45–1:05 | Report appears in local pending-sync queue | Member 2 |
+| 1:05–1:30 | Connectivity returns; report synchronises with backend | Member 1 |
+| 1:30–1:50 | Repeated event delivery is handled without duplicate creation | Member 1 |
+| 1:50–2:10 | Demonstrate failed sync and successful retry, or stale-update handling | Member 3 |
+| 2:10–2:30 | Demonstrate volunteer/coordinator permissions | Member 3 |
+| 2:30–2:45 | Show actual AWS services and relevant CloudWatch evidence, if deployed | Member 1 |
+| 2:45–3:00 | Impact, limitations, synthetic data and future work | Member 4 |
+
+## 11.1 Recording rules
+
+- Use a clean browser profile.
+- Use synthetic records only.
+- Show the actual application.
+- Demonstrate the offline state rather than only describing it.
+- Show the pending-sync queue.
+- Show successful synchronisation after connectivity returns.
+- Show duplicate-event protection if implemented.
+- Show actual AWS services, not only logos or architecture diagrams.
+- Do not expose AWS account IDs, credentials, email addresses or billing-sensitive information.
+- Keep the video within the event's stated duration.
+- Test the video link in a signed-out browser.
+- Do not claim production emergency response, live resource availability or real-world partnerships.
+
+## 11.2 Suggested technical evidence
+
+Where available, capture:
+
+- Offline report creation.
+- IndexedDB/local pending queue.
+- Successful sync acknowledgement.
+- Duplicate-event response.
+- Conflict response for reused event ID or stale version.
+- Network interruption and recovery test.
+- Coordinator-only access restriction.
+- Backend logs.
+- Actual AWS service invocation evidence.
+
+Do not fabricate test results or screenshots.
+
+---
 
 # 12. WHAT NOT TO BUILD IN FOUR DAYS
 
-Do not spend time on these unless the complete MVP is already stable:
+The priority is a small, reliable, demonstrable offline-first application.
 
--   A native Android/iOS application.
--   A complex GIS platform or live map with unverified location data.
--   Real-time IMD/weather integration unless an appropriate reliable
-    source is confirmed and integrated.
--   A production emergency dispatch system.
--   Medical diagnosis or hypothermia prediction.
--   Blockchain, microservices, Kubernetes, or a complex event-driven
-    architecture.
--   An always-on EC2 deployment just to say the project uses cloud
-    computing.
--   Multiple AI agents.
--   A large admin analytics suite.
--   Real user registration and sensitive data collection before
-    privacy/access controls exist.
+Do not spend time on the following unless the core workflow is complete and stable:
 
-The project should demonstrate one useful, coherent workflow. Do not add
-technology merely to increase the number of tools in the architecture.
+- A native Android or iOS application.
+- Complex GIS or live mapping.
+- Real-time weather integration without a reliable verified source.
+- A production emergency dispatch system.
+- Medical diagnosis or hypothermia prediction.
+- Blockchain.
+- Kubernetes or unnecessary container orchestration.
+- Microservices that do not solve a real requirement.
+- An always-on EC2 deployment merely to increase the number of AWS services.
+- Multiple AI agents.
+- Mandatory Bedrock integration.
+- Automatic emergency prioritisation or resource allocation.
+- Unverified real-time shelter capacity.
+- Complex analytics dashboards.
+- Unnecessary collection of personal information.
+- Background synchronisation that cannot be reliably demonstrated across the target browsers.
 
-------------------------------------------------------------------------
+Do not add technology simply to make the architecture appear more complex.
+
+**The project's priority is to demonstrate a working volunteer-assisted offline workflow, reliable store-and-forward synchronisation, duplicate protection, appropriate access controls and meaningful network resilience testing.**
+
+A complete and honestly demonstrated prototype is stronger than an ambitious collection of unfinished features.
 
 # 13. OFFICIAL LINKS AND REFERENCE DOCUMENTATION
 

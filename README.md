@@ -2,7 +2,12 @@
 
 **Community-powered cold-wave assistance and resource coordination**
 
-WarmReach is a hackathon prototype for coordinating assistance requests with relevant shelters, relief resources and community responders during severe cold conditions. It is an assistive coordination layer, not a replacement for emergency services, government agencies, medical professionals, shelters or NGOs.
+WarmReach is a **volunteer-assisted, offline-first cold-wave assistance coordination hackathon prototype**. Volunteers record synthetic assistance reports in the field, retain them locally during connectivity loss, and synchronise them with a cloud backend when connectivity returns. Coordinators review reports and track follow-up.
+
+The engineering focus is secure, reliable offline-to-cloud synchronisation under impaired network conditions, with AWS cloud security and observability.
+
+## Current direction
+Read `docs/TEAM_HANDOFF.md` and `docs/PROJECT_DIRECTION.md` before contributing. The victim-facing online form is no longer the primary workflow. Amazon Bedrock is optional and deferred until the core system works.
 
 ## Current status — 17 December 2026
 
@@ -10,12 +15,16 @@ The initial repository commit has been pushed. Day 1 work is beginning with envi
 
 ## Proposed workflow
 
-1. A volunteer submits an assistance request.
-2. The backend validates and stores it.
-3. If enabled, Amazon Bedrock extracts structured information from the report.
-4. A human reviews extracted information.
-5. The backend suggests a resource using need category, service area and availability.
-6. An authorised responder updates request status.
+1. A field volunteer identifies an assistance need through local outreach.
+2. The volunteer records the report using the field application.
+3. If internet connectivity is unavailable, the report is stored locally in an offline queue.
+4. When connectivity returns, the application synchronises pending reports with the cloud backend.
+5. The backend validates events and prevents duplicate submissions using event IDs.
+6. An authorised coordinator reviews the report and manages its status.
+7. Volunteers record follow-up outcomes, which are synchronised with the backend.
+
+The person receiving assistance does not need to own a smartphone or access the application.
+Amazon Bedrock may optionally assist with extracting structured information from reports, subject to human review. It is not part of the core workflow.
 
 ## Proposed technical stack
 
@@ -50,23 +59,24 @@ WarmReach/
 ├── tests/matching/
 └── docs/
     ├── runbook.md
-    ├── api-contract.md
+    ├── API_CONTRACT_V2.md
     ├── architecture.md
     ├── privacy-and-safety.md
     ├── decisions.md
     └── progress/
 ```
 
-## Team ownership
+## Team Ownership
 
-| Member | Ownership |
+| Member | Primary Ownership |
 |---|---|
-| Member 1 | AWS, backend, deployment and integration |
-| Member 2 | Frontend and user experience |
-| Member 3 | Bedrock integration, prompts and AI output validation |
-| Member 4 | Data model, matching, testing, documentation and submission |
+| Member 1 | Backend development, AWS integration, cloud deployment and security |
+| Member 2 | React frontend, PWA, offline storage and synchronisation interface |
+| Member 3 | Network resilience testing, reliability testing and security validation |
+| Member 4 | Data modelling, resource matching, QA, documentation and submission |
 
-Member 1 and Member 3 will coordinate closely on backend-to-Bedrock integration. Any redistribution must be agreed and recorded in `docs/decisions.md` and the relevant progress logs.
+Bedrock integration is an optional shared task to be considered only after the core application works.
+Responsibilities may be redistributed by mutual agreement. Record changes in `docs/decisions.md` and the relevant progress logs.
 
 ## Member 1 environment report — 17 December 2026
 
@@ -89,7 +99,7 @@ Before starting a new task:
 1. Check `git status`.
 2. Switch to `main` and pull the latest changes if the working tree is clean.
 3. Read the relevant runbook section and member progress logs.
-4. Check `docs/api-contract.md` and `docs/decisions.md` before changing shared interfaces.
+4. Check `docs/API_CONTRACT_V2.md` and `docs/decisions.md` before changing shared interfaces. The V2 sync contract is proposed and requires team approval before implementation.
 5. Work on your own feature branch.
 
 Typical commands from a clean working tree:
@@ -120,8 +130,13 @@ Each member maintains `docs/progress/member1.md` through `member4.md`. Record co
 ## Documentation
 
 - [Runbook](docs/runbook.md)
+- `docs/PROJECT_DIRECTION.md` — current approved scope and architecture.
+- `docs/API_CONTRACT_V2.md` — proposed API/sync contract (team approval required).
+- `docs/IMPLEMENTATION_PLAN_HYBRID.md` — phases, ownership and acceptance criteria.
+- `docs/SECURITY_PRIVACY_THREAT_MODEL.md` — threats, controls and tests.
+- `docs/TEAM_HANDOFF.md` — instructions for teammates and AI coding assistants.
+- `docs/decisions-addendum-2026-12-17.md` — record of this scope change.
 - [Day 1 environment checkpoint](docs/day1-environment-checkpoint.md)
-- [API contract](docs/api-contract.md)
 - [Architecture](docs/architecture.md)
 - [Privacy and safety](docs/privacy-and-safety.md)
 - [Technical decisions](docs/decisions.md)
