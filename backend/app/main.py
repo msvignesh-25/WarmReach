@@ -1,9 +1,11 @@
+import hashlib
+import json
 
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import uuid4, UUID
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,10 +70,27 @@ class AssistanceRequest(BaseModel):
     status: RequestStatus
     is_demo_data: bool
     created_at: str
+    version:int
 
 
 class StatusUpdate(BaseModel):
     status: RequestStatus
+    expected_version: int = Field(ge=1)
+
+class SyncEventCreate(BaseModel):
+    event_id: UUID
+    event_type: Literal["ASSISTANCE_REQUEST_CREATED"]
+    schema_version: Literal[1]
+    client_created_at: datetime
+    payload: AssistanceRequestCreate
+
+class SyncEventResponse(BaseModel):
+    event_id: UUID
+    request_id: str
+    result: Literal["ACCEPTED", "ALREADY_PROCESSED"]
+    duplicate: bool
+    server_received_at: datetime
+    version: int
 
 
 # --------------------------------------------------
@@ -79,6 +98,7 @@ class StatusUpdate(BaseModel):
 # --------------------------------------------------
 
 requests_store: dict[str, dict] = {}
+events_store: dict[str, dict] = {}
 
 # Synthetic records only. These are not real shelter
 # or resource availability claims.
@@ -104,6 +124,27 @@ resources_store = [
     }
 ]
 
+# -------------------------------------------------
+# Payload Hashing Function
+# -------------------------------------------------
+
+def calculate_payload_hash(event: SyncEventCreate) -> str:
+    event_content = {
+        "event_type": event.event_type,
+        "schema_version": event.schema_version,
+        "payload": event.payload.model_dump(mode="json")
+    }
+
+    canonical_content = json.dumps(
+        event_content,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False
+    )
+
+    return hashlib.sha256(
+        canonical_content.encode("utf-8")
+    ).hexdigest()
 
 # --------------------------------------------------
 # Allowed request status transitions
@@ -152,7 +193,8 @@ def create_assistance_request(
         "is_demo_data": True,
         "created_at": datetime.now(
             timezone.utc
-        ).isoformat()
+        ).isoformat(),
+        "version":1
     }
 
     requests_store[request_id] = new_request
@@ -210,22 +252,111 @@ def update_request_status(
             status_code=404,
             detail="Assistance request not found."
         )
+    current_version = request["version"]
+
+    # Check whether the client is using the latest version
+    if update.expected_version != current_version:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Request has been modified by another user.",
+                "current_version": current_version,
+                "expected_version": update.expected_version
+            }
+        )
 
     current_status = request["status"]
     new_status = update.status
 
+    # No state change is required
     if new_status == current_status:
         return request
 
+    # Validate status transition
     if new_status not in allowed_transitions[current_status]:
         raise HTTPException(
             status_code=409,
             detail="Invalid request status transition."
         )
 
+    # Update status and increment version
     request["status"] = new_status
+    request["version"] += 1
 
     return request
+
+# -------------------------------------------------
+# Implement Sync Endpoint
+# -------------------------------------------------
+
+@app.post(
+    "/v1/sync/events",
+    response_model=SyncEventResponse,
+    status_code=201
+)
+def sync_event(event: SyncEventCreate, response:Response):
+
+    event_id = str(event.event_id)
+
+    payload_hash = calculate_payload_hash(event)
+
+    # Check whether this event was already processed
+    existing_event = events_store.get(event_id)
+
+    if existing_event is not None:
+
+        # Same event ID, different content
+        if existing_event["payload_hash"] != payload_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Event ID already exists with different content."
+            )
+
+        response.status_code = 200
+
+        # Same event ID, same content: acknowledge duplicate
+        return {
+            "event_id": event_id,
+            "request_id": existing_event["request_id"],
+            "result": "ALREADY_PROCESSED",
+            "duplicate": True,
+            "server_received_at": existing_event["server_received_at"],
+            "version": existing_event["version"]
+        }
+
+    # New event: create an assistance request
+    request_id = str(uuid4())
+
+    server_received_at = datetime.now(timezone.utc)
+
+    new_request = {
+        "request_id": request_id,
+        **event.payload.model_dump(),
+        "status": "PENDING_REVIEW",
+        "is_demo_data": True,
+        "created_at": server_received_at.isoformat(),
+        "version": 1
+    }
+
+    # Store the assistance request
+    requests_store[request_id] = new_request
+
+    # Store the processed event
+    events_store[event_id] = {
+        "payload_hash": payload_hash,
+        "request_id": request_id,
+        "server_received_at": server_received_at,
+        "version": 1
+    }
+
+    return {
+        "event_id": event_id,
+        "request_id": request_id,
+        "result": "ACCEPTED",
+        "duplicate": False,
+        "server_received_at": server_received_at,
+        "version": 1
+    }
 
 
 # --------------------------------------------------
