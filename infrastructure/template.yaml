@@ -1,16 +1,40 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: WarmReach synthetic demo API. Review costs before deployment.
-Parameters:
-  PoolId:
-    Type: String
-    AllowedPattern: '[a-z0-9-]+_[a-zA-Z0-9]+'
-  ClientId:
-    Type: String
-  FrontendOrigin:
-    Type: String
-    AllowedPattern: 'https://[a-zA-Z0-9.-]+'
 Resources:
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UserPoolTier: LITE
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 16
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+  Volunteers:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref Pool
+      GroupName: volunteer
+  Coordinators:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref Pool
+      GroupName: coordinator
   Records:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -24,34 +48,36 @@ Resources:
   Gateway:
     Type: AWS::Serverless::HttpApi
     Properties:
-      CorsConfiguration:
-        AllowOrigins: [!Ref FrontendOrigin]
-        AllowMethods: [GET, POST, PATCH, OPTIONS]
-        AllowHeaders: [Authorization, Content-Type]
       DefaultRouteSettings:
         ThrottlingRateLimit: 5
         ThrottlingBurstLimit: 10
   Backend:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: ../backend/
+      CodeUri: ../build/warmreach.zip
       Handler: lambda_handler.handler
       Runtime: python3.12
       MemorySize: 256
       Timeout: 15
       Environment:
         Variables:
-          AUTH_JWT_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}'
-          AUTH_JWT_JWKS_URL: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}/.well-known/jwks.json'
-          AUTH_JWT_AUDIENCE: !Ref ClientId
+          AUTH_JWT_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
+          AUTH_JWT_JWKS_URL: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}/.well-known/jwks.json'
+          AUTH_JWT_AUDIENCE: !Ref Client
           WARMREACH_TABLE: !Ref Records
-          FRONTEND_ORIGIN: !Ref FrontendOrigin
+          FRONTEND_ORIGIN: ''
       Policies:
         - Statement:
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Scan]
               Resource: !GetAtt Records.Arn
       Events:
+        Index:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Gateway
+            Path: /
+            Method: GET
         Routes:
           Type: HttpApi
           Properties:
@@ -67,5 +93,13 @@ Resources:
     Properties:
       RetentionInDays: 7
 Outputs:
+  UserPoolId:
+    Value: !Ref Pool
+  AppClientId:
+    Value: !Ref Client
+  LogGroup:
+    Value: !Ref AuditLogs
+  TableName:
+    Value: !Ref Records
   BaseUrl:
     Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}'

@@ -25,3 +25,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: python frontend/run_browser_tests.py
+      - name: Validate SAM template in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install 'cfn-lint>=1.64,<2'
+          "$RUNNER_TEMP/lint/bin/cfn-lint" -t infrastructure/template.yaml
+      - name: Exercise the Linux deployment package without AWS credentials
+        run: |
+          python infrastructure/package_release.py
+          unzip -q build/warmreach.zip -d "$RUNNER_TEMP/warmreach"
+          cd "$RUNNER_TEMP/warmreach"
+          python -I -S "$GITHUB_WORKSPACE/infrastructure/check_release.py"
