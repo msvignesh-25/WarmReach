@@ -124,7 +124,7 @@ def get_current_user(
             valid_audience = token_audience == audience or (
                 isinstance(token_audience, list) and audience in token_audience
             )
-            if not valid_audience and claims.get("client_id") != audience:
+            if not valid_audience:
                 raise _unauthorized()
     except HTTPException:
         raise
