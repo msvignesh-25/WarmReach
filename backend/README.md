@@ -1,63 +1,18 @@
 # WarmReach Backend
 
-## Current status
+## Start locally
 
-The backend is a local FastAPI prototype. It currently uses in-memory Python dictionaries for assistance requests and processed sync events. Data is lost when the process restarts.
+Use the [root setup](../README.md) for the loopback PWA and API demo.
+The app is mounted at /api in that launcher. For API-only use, configure
+AUTH_JWT_ISSUER and AUTH_JWT_AUDIENCE, plus exactly one of AUTH_JWT_SECRET
+(at least 32 random characters for local testing only) or AUTH_JWT_JWKS_URL
+(HTTPS Cognito key set). Set WARMREACH_DB to a writable SQLite path or
+WARMREACH_TABLE to a provisioned DynamoDB table. Leaving both unset uses
+volatile dictionaries. Do not combine them.
 
-Implemented:
-- Health check.
-- Assistance-request CRUD-style prototype routes (create, list, retrieve, status update).
-- Single-event synchronisation endpoint.
-- Payload-hash-based idempotency checks.
-- Request versioning and stale-update rejection.
-- Status-transition validation.
-- Automated tests: 9 passing.
-
-Not implemented yet:
-- DynamoDB persistence.
-- Atomic conditional writes across multiple workers.
-- Authentication and role-based authorisation.
-- AWS Lambda/API Gateway deployment.
-- Browser-side offline queue.
-
-## Project layout
-
-```text
-backend/
-├── app/
-│   └── main.py
-├── tests/
-│   ├── test_sync.py
-│   └── test_status_versioning.py
-└── requirements.txt
-```
-
-## Setup
-
-Run from the repository root:
-
-```bash
-python -m venv .venv
-```
-
-Activate `.venv`, then:
-
-```bash
-python -m pip install -r backend/requirements.txt
-python -m pip install pytest httpx
-```
-
-Run the API:
-
-```bash
-uvicorn backend.app.main:app --reload
-```
-
-Interactive Swagger UI:
-
-```text
-http://127.0.0.1:8000/docs
-```
+From the repo root run `python -m uvicorn backend.app.main:app`.
+Use a signed Bearer access token for report operations. See the
+[role matrix](../docs/member3-reliability.md) and [storage model](../docs/INTEGRATION.md).
 
 ## Routes currently implemented
 
@@ -65,7 +20,7 @@ http://127.0.0.1:8000/docs
 |---|---|---|
 | GET | `/health` | Returns API health |
 | POST | `/assistance-requests` | Creates a prototype request; initial version is `1` |
-| GET | `/assistance-requests` | Lists in-memory requests |
+| GET | `/assistance-requests` | Lists requests |
 | GET | `/assistance-requests/{request_id}` | Retrieves one request |
 | PATCH | `/assistance-requests/{request_id}/status` | Requires `status` and `expected_version` |
 | GET | `/resources` | Returns synthetic demo resources |
@@ -128,31 +83,8 @@ The current request model enforces:
 
 Use fictional/coarse demo locations only.
 
-## Tests
+## Tests and deployment
 
-From the repository root:
-
-```bash
-python -m pytest -v backend/tests/
-```
-
-Expected current result:
-
-```text
-9 passed
-```
-
-Test modules:
-- `test_sync.py`
-- `test_status_versioning.py`
-
-## Production hardening backlog
-
-1. Persist requests and event-idempotency records in DynamoDB.
-2. Use atomic conditional writes for idempotency and optimistic concurrency.
-3. Add authenticated volunteer and coordinator identities.
-4. Enforce role authorisation on the server using verified identity claims.
-5. Add structured audit events and CloudWatch observability.
-6. Add payload-size limits, rate limits and operational error handling.
-7. Integrate the browser's durable IndexedDB outbox and retry workflow.
-8. Deploy through API Gateway and Lambda with least-privilege IAM.
+Run `python -m pytest -q --runxfail backend/tests tests/reliability` from the
+repository root. See [cloud rehearsal](../infrastructure/README.md) for
+remaining deployment, access and cost checks.

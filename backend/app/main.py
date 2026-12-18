@@ -1,6 +1,9 @@
 import hashlib
 import json
 import os
+import logging
+from threading import RLock
+from .storage import store
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -11,6 +14,8 @@ from typing import Literal
 import jwt
 from jwt import PyJWKClient
 from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,9 +31,39 @@ app = FastAPI(
     version="0.1.0"
 )
 
+class BodyLimit:
+    """Bound the bytes received by FastAPI even for streaming uploads."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PATCH"):
+            return await self.app(scope, receive, send)
+        remaining = 64 * 1024
+
+        async def bounded_receive():
+            nonlocal remaining
+            message = await receive()
+            remaining -= len(message.get("body", b""))
+            if remaining < 0:
+                raise HTTPException(413, "Request exceeds 64 KiB.")
+            return message
+
+        await self.app(scope, bounded_receive, send)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # Do not reflect submitted report text or credentials in validation responses.
+    return JSONResponse(status_code=422, content={"detail": [
+        {"loc": error["loc"], "type": error["type"]} for error in exc.errors()
+    ]})
+
+
+app.add_middleware(BodyLimit)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "Authorization"],
@@ -220,6 +255,39 @@ class SyncEventResponse(BaseModel):
 
 requests_store: dict[str, dict] = {}
 events_store: dict[str, dict] = {}
+_memory_lock = RLock()
+logger = logging.getLogger("warmreach")
+logger.setLevel(logging.INFO)
+
+
+def read_record(kind, identifier):
+    database = store()
+    if database:
+        return database.get(f"{kind}:{identifier}")
+    with _memory_lock:
+        return (requests_store if kind == "report" else events_store).get(identifier)
+
+
+def save_report(report, event_id=None, receipt=None, expected=None, actor=None):
+    key = report["request_id"]
+    database = store()
+    if database:
+        records = {f"report:{key}": report}
+        if receipt:
+            records[f"event:{event_id}"] = receipt
+        if expected is not None:
+            records[f"audit:{key}:{report['version']}"] = {
+                "version": report["version"], "status": report["status"],
+                "actor": actor["sub"], "at": datetime.now(timezone.utc).isoformat(),
+            }
+        return database.commit(records, expected)
+    with _memory_lock:
+        if event_id in events_store or requests_store.get(key, {}).get("version") != expected:
+            return False
+        requests_store[key] = report
+        if receipt:
+            events_store[event_id] = receipt
+        return True
 
 # Synthetic records only. These are not real shelter
 # or resource availability claims.
@@ -319,7 +387,8 @@ def create_assistance_request(
         "version":1
     }
 
-    requests_store[request_id] = new_request
+    if not save_report(new_request):
+        raise HTTPException(409, "Request already exists.")
 
     return new_request
 
@@ -331,7 +400,12 @@ def create_assistance_request(
 @app.get("/assistance-requests")
 def get_all_requests(_user: dict = Depends(coordinator_user)):
 
-    items = list(requests_store.values())
+    database = store()
+    if database:
+        items = database.reports()
+    else:
+        with _memory_lock:
+            items = list(requests_store.values())
 
     return {
         "items": items,
@@ -346,7 +420,7 @@ def get_all_requests(_user: dict = Depends(coordinator_user)):
 @app.get("/assistance-requests/{request_id}")
 def get_request(request_id: str, _user: dict = Depends(coordinator_user)):
 
-    request = requests_store.get(request_id)
+    request = read_record("report", request_id)
 
     if request is None:
         raise HTTPException(
@@ -368,7 +442,7 @@ def update_request_status(
     _user: dict = Depends(coordinator_user),
 ):
 
-    request = requests_store.get(request_id)
+    request = read_record("report", request_id)
 
     if request is None:
         raise HTTPException(
@@ -403,8 +477,10 @@ def update_request_status(
         )
 
     # Update status and increment version
-    request["status"] = new_status
-    request["version"] += 1
+    request = dict(request, status=new_status, version=current_version + 1)
+    if not save_report(request, expected=current_version, actor=_user):
+        raise HTTPException(409, "Concurrent update. Refresh the report.")
+    logger.info("status_changed version=%s status=%s", request["version"], new_status)
 
     return request
 
@@ -427,19 +503,18 @@ def sync_event(
 
     payload_hash = calculate_payload_hash(event)
 
-    # Check whether this event was already processed
-    existing_event = events_store.get(event_id)
-
-    if existing_event is not None:
+    def duplicate(existing_event):
 
         # Same event ID, different content
         if existing_event["payload_hash"] != payload_hash:
+            logger.warning("sync_conflict")
             raise HTTPException(
                 status_code=409,
                 detail="Event ID already exists with different content."
             )
 
         response.status_code = 200
+        logger.info("sync_duplicate")
 
         # Same event ID, same content: acknowledge duplicate
         return {
@@ -450,6 +525,10 @@ def sync_event(
             "server_received_at": existing_event["server_received_at"],
             "version": existing_event["version"]
         }
+
+    existing = read_record("event", event_id)
+    if existing:
+        return duplicate(existing)
 
     # New event: create an assistance request
     request_id = str(uuid4())
@@ -465,16 +544,18 @@ def sync_event(
         "version": 1
     }
 
-    # Store the assistance request
-    requests_store[request_id] = new_request
-
-    # Store the processed event
-    events_store[event_id] = {
+    receipt = {
         "payload_hash": payload_hash,
         "request_id": request_id,
-        "server_received_at": server_received_at,
+        "server_received_at": server_received_at.isoformat(),
         "version": 1
     }
+    if not save_report(new_request, event_id, receipt):
+        existing = read_record("event", event_id)
+        if existing:
+            return duplicate(existing)
+        raise HTTPException(503, "Storage busy. Retry with the same event ID.")
+    logger.info("sync_accepted")
 
     return {
         "event_id": event_id,

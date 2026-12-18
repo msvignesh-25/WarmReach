@@ -2,8 +2,7 @@
 
 ## Scope and setup
 
-Tests use synthetic DEMO DATA and the FastAPI routes from PR #5 integrated with
-main at 0ac9800. V2 approval is unconfirmed. The sync route
+Tests use synthetic DEMO DATA and the FastAPI routes on the integration branch based on main at 8b0fe95. The sync route
 exists at /v1/sync/events. Listing and status updates still use /assistance-requests
 without a version prefix. All accounts and signing keys in these tests are synthetic.
 
@@ -25,13 +24,13 @@ No external accounts, cloud services or real reports are needed.
 ## Recorded local run · 18 December 2026
 
 Windows, Python 3.12.14, FastAPI 0.168.3, pytest 9.2.0, HTTPX 0.29.0 and
-Uvicorn 0.58.0. All 65 tests passed without expected failures. Starlette issued one HTTPX TestClient deprecation warning.
+Uvicorn 0.58.0. All 73 tests passed without expected failures. Starlette issued one HTTPX TestClient deprecation warning.
 
 | Scenario | Method | Observed result |
 | --- | --- | --- |
 | Lost acknowledgement | Hold the HTTP body after acceptance, close the TCP client, resend identical bytes on a second connection | Same request ID and timestamp, duplicate acknowledged with 200, one stored report |
 | Offline and intermittent delivery | Queue 10 synthetic events in the test, suppress five sends and discard three successful responses across multiple interruptions | 10/10 unique reports acknowledged, 8 failed attempts affecting 4 events, all 4 recovered, 3 duplicates recognised |
-| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 34.05 ms in one in-process run |
+| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 36.79 ms in one in-process run |
 | Read timeout | Hold the response body beyond the 150 ms socket read deadline, then retry the same bytes | 201 followed by 200 with the original acknowledgement identifiers and only one record |
 | Retry identity | Reverse JSON field order and replay two identical reports with distinct event IDs | Reordered keys yielded 200. Both independent reports retained their own request IDs |
 | Valid boundaries | Sync and read back 10 characters with one item and 1,000 characters with ten items | Both payloads preserved exactly |
@@ -57,8 +56,8 @@ and includes file I/O through removal of the last acknowledged event.
 
 | Added delay per retry | Failed sends | Unique reports recovered | Drain times for four reports (ms) | Median (ms) |
 | --- | ---: | ---: | --- | ---: |
-| 0 ms | 12 | 12/12 | 24.8, 23.7, 26.9 | 24.8 |
-| 50 ms | 12 | 12/12 | 265.2, 258.3, 262.8 | 262.8 |
+| 0 ms | 12 | 12/12 | 26.9, 24.8, 27.6 | 26.9 |
+| 50 ms | 12 | 12/12 | 264.9, 251.9, 264.0 | 264.0 |
 
 Both profiles recovered 100% of the queued events. The added delay applies
 inside the test wrapper. These timings measure local sequential retries only.
@@ -80,9 +79,9 @@ Local tokens require the configured audience and use only the signed role.
 Cognito access tokens require the configured client ID and take permissions only
 from Cognito groups. Tests use temporary RSA keys and a simulated JWKS lookup.
 They cover conflicting role sources, invalid signatures, expiry and incorrect issuers.
-Live Cognito integration and a total body size policy remain pending.
+Live Cognito integration remains pending. The 64 KiB body cap and validation redaction passed local checks.
 
-## Browser handoff for Member 2 · pending
+## Browser rehearsal for Member 2
 
 Use a disposable local demo profile and synthetic records only. Record build ID,
 browser, event counts, HTTP codes and elapsed times. Omit tokens and report text.
@@ -101,7 +100,7 @@ browser, event counts, HTTP codes and elapsed times. Omit tokens and report text
 5. Clear only the disposable demo profile. Report observed results separately
    from the automated local measurements.
 
-The frontend, process restart durability and deployed logs remain unverified.
+Four Chrome cases passed locally. See [integration evidence](INTEGRATION.md). Live cloud behaviour remains unverified.
 
 ## Member 3 demo cues
 

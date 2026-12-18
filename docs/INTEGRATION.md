@@ -1,0 +1,89 @@
+# WarmReach · local acceptance and handoff
+
+## Working architecture
+
+The volunteer saves a synthetic report in IndexedDB before the first POST.
+The PWA stores a UUID, time, payload, state and retry information. A service worker
+caches only the built shell. A successful acknowledgement must match the event,
+status, result, timestamp and version before the device marks it synced.
+Transient failures retry with exponential delays capped at 60 seconds while the
+volunteer page is open. Switch back to Volunteer to resume. A 401, 403, 409 or 422
+stops automatic retries. Reauthenticate or reconcile with a coordinator before
+using Sync now. Clearing synced rows leaves pending reports intact.
+
+The local launcher mounts FastAPI at /api and serves the production build on
+127.0.0.1. Its role buttons deliberately provide synthetic identities to anyone
+using this machine. Never expose the launcher on a shared network. Tokens live
+in memory for up to 30 minutes. Reload to refresh the local session. Use one
+disposable browser profile per exercise. IndexedDB survives sign-out and is
+neither encrypted by the app nor isolated by user.
+
+SQLite commits each report and receipt together. The optional DynamoDB adapter
+uses a conditional transaction with the same semantics. Keys are report:{id},
+event:{uuid} and audit:{id}:{version}. Each receipt stores the original request ID,
+version, UTC timestamp and canonical hash. The event ID is global to the demo.
+An accepted receipt replay yields 200 and its original request ID. An altered
+payload yields 409. Status updates condition on the last observed version and
+write the audit entry in the same transaction. The coordinator refreshes after
+a conflict. Listing scans the demo dataset. Larger deployments need pagination
+and a query-oriented index. A missing storage setting selects transient memory.
+
+## Data and resource matching
+
+Use the [contract example](API_CONTRACT_V2.md) and the two examples below.
+All areas and stock are fictional. Each report has one primary need. Candidate
+stock must have the demo flag, a matching category and positive quantity.
+Exact area sorts first, then larger stock and stable ID. The dashboard shows
+the first suggestion. Demo stock areas currently use different names from the
+form's numbered areas, so labels show the actual stock area. No reservation,
+automatic dispatch, diagnosis or priority decision takes place. ASSIGNED denotes
+workflow status only. The API has no named assignee field.
+
+| Synthetic input | Expected review |
+| --- | --- |
+| Area 02, Blanket, Two blankets for the evening outreach stop. | Demo blanket stock |
+| Area 01, Warm clothing, Warm clothing for the morning stop. | Demo warm clothing stock |
+| Area 04, Food, Meals for the fictional check-in point. | No matching demo stock |
+
+## QA evidence and demo script
+
+The [Python evidence](member3-results.txt) includes 70 passing tests on Windows
+with Python 3.12. The [browser scenarios](../frontend/e2e) passed in Chrome
+against a fresh SQLite database. Chrome ran the volunteer view at 375 × 800
+and the coordinator view at 1280 × 900. The dynamic tests use disposable
+storage. No deployed account or real contact information is needed.
+
+1. Open the local demo. Wait for Offline shell ready. Explain why a volunteer
+   records a need on behalf of a person without connectivity.
+2. Use browser offline mode, submit the first example, show PENDING_SYNC and
+   reload. Verify the original row remains. Reconnect and show SYNCED.
+3. Use the browser suite to reproduce the dropped acknowledgement. The first
+   POST succeeds, the response is lost and Sync now replays the same event.
+   Verify one duplicate acknowledgement. A separate test rejects a mismatched
+   receipt and inspects the shell cache for private routes.
+4. Open Coordinator. Show demo stock and review the request. Advance to
+   ASSIGNED, ASSISTED and CLOSED. The stale-write scenario verifies that
+   refreshing after 409 preserves a competing update.
+5. Show anonymous 401, volunteer 403 and coordinator 200 results from the
+   Python evidence. The local demo uses test identities and simulated stock.
+   Cloud operation has not been verified.
+
+## Release and submission checklist
+
+- [x] Run the production build, backend and offline browser tests.
+- [x] Prepare the demo script, synthetic fixtures and local recording.
+- [ ] Review the integration PR and CI results. Confirm final team credits and API scope.
+- [ ] Verify AWS account, region, billing, budget alerts and IAM before allocating resources.
+- [ ] Verify live identity, persistence, metrics, hosting and cleanup if deploying.
+- [ ] Confirm event rules, deadline, required AWS proof and repository visibility.
+- [ ] Obtain team approval for the recording and any public links. Check playback signed out.
+- [ ] Complete the official form with verified team details and retain the confirmation.
+
+Suggested project summary for the form
+
+WarmReach lets volunteers record cold-wave assistance needs during connectivity
+loss. A local outbox retries safely when the network returns. Coordinators
+review synthetic resource suggestions and update follow-up status. Version
+checks prevent stale changes, and a stable event ID prevents duplicate reports
+after interrupted delivery. Local tests cover network failures and role
+boundaries. This prototype uses fictional data and provides no emergency service.

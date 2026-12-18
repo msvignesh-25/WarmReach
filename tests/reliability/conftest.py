@@ -11,6 +11,8 @@ TEST_SECRET = "test-only-signing-key-with-sufficient-length"
 
 @pytest.fixture(autouse=True)
 def authentication_settings(monkeypatch):
+    monkeypatch.delenv("WARMREACH_TABLE", raising=False)
+    monkeypatch.delenv("WARMREACH_DB", raising=False)
     monkeypatch.setenv("AUTH_JWT_SECRET", TEST_SECRET)
     monkeypatch.setenv("AUTH_JWT_ISSUER", "warmreach-tests")
     monkeypatch.setenv("AUTH_JWT_AUDIENCE", "warmreach-api")

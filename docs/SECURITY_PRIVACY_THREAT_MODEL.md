@@ -7,7 +7,7 @@
 - Assistance request content.
 - Event IDs, payload hashes and request IDs.
 - Request status and version.
-- Volunteer/coordinator identity and role claims (planned).
+- Volunteer/coordinator identity and role claims.
 - Resource records and availability metadata.
 - AWS credentials, IAM roles and deployment configuration.
 - Audit and operational logs.
@@ -17,7 +17,7 @@
 1. Field device and browser storage.
 2. Public network between client and API.
 3. API validation and application logic.
-4. Persistent database (planned).
+4. SQLite or DynamoDB.
 5. Coordinator interface and privileged operations.
 6. AWS account, IAM and deployment pipeline.
 
@@ -29,22 +29,20 @@
 | Same event ID reused with changed content | Event confusion or tampering | Implemented canonical payload hash comparison; reject with `409` |
 | Stale coordinator update | Overwriting a newer status | Implemented `expected_version` check; production must use atomic conditional write |
 | Invalid status transition | Incorrect workflow progression | Implemented transition allowlist |
-| Lost offline event | Report never reaches backend | IndexedDB durable outbox is planned, not yet implemented |
+| Lost offline event | Report never reaches backend | IndexedDB outbox tested across offline reload |
 | Device loss or browser compromise | Exposure of queued reports | Minimise stored data; assess device protection and local data retention before deployment |
-| Unauthorised status update | False completion or assignment | Authentication and role-based authorisation are required before deployment |
+| Unauthorised status update | False completion or assignment | Coordinator role enforced in the backend |
 | Credential leakage | AWS account compromise | Never commit credentials; use least-privilege roles and short-lived credentials |
 | Sensitive location disclosure | Harm to vulnerable people | Use fictional/coarse demo locations; restrict detailed data |
 | False resource availability | Misleading users or responders | Clearly label synthetic records; verify real data before use |
-| Oversized or abusive requests | Resource exhaustion | Add request-size limits, rate limiting and monitoring before public deployment |
+| Oversized or abusive requests | Resource exhaustion | 64 KiB limit in FastAPI. Verify template throttling and monitoring before deployment |
 
 ## 4. Current prototype security limitations
 
-- Requests and event records are stored in process memory.
-- Data is lost on restart.
-- In-memory check-then-write logic is not atomic across multiple processes or workers.
-- No authentication or role-based authorisation is currently implemented.
-- CORS is configured for local development and must be reviewed for deployment.
-- Production payload limits, rate limits, durable audit records and monitoring remain outstanding.
+- The loopback demo grants synthetic roles freely. Do not publish it.
+- The browser stores plaintext demo reports across sessions. Clear site data after testing.
+- Persistent modes use conditional writes and a status audit. Memory fallback is temporary.
+- Live provider setup, cloud access policies, rate controls and monitoring need review.
 
 The current prototype must not be exposed as a trusted public service or used for real vulnerable-person data.
 

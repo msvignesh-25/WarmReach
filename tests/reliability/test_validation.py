@@ -47,6 +47,22 @@ def test_malformed_json_does_not_create_report(client):
     assert client.get(REPORTS).json()["count"] == 0
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+def test_total_body_limit(client, streaming):
+    data = b" " * (64 * 1024) + b"{}"
+    body = iter([data[:4096], data[4096:]]) if streaming else data
+    result = client.post(SYNC, content=body, headers={"Content-Type": "application/json"})
+    assert result.status_code == 413
+    assert client.get(REPORTS).json()["count"] == 0
+
+
+def test_validation_response_omits_report_text(client, event):
+    event["payload"]["description"] = "synthetic-private-marker" * 60
+    response = client.post(SYNC, json=event)
+    assert response.status_code == 422
+    assert "synthetic-private-marker" not in response.text
+
+
 def test_demo_text_absent_from_local_logs(client, event, caplog):
     with caplog.at_level(logging.INFO):
         assert client.post(SYNC, json=event).status_code == 201

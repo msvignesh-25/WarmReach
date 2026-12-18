@@ -144,16 +144,16 @@ Recommended client states:
 
 A timeout is an uncertain outcome, not proof of rejection. Retry with the same event ID and payload. Do not generate a new event ID for a retry.
 
-## 7. Production requirements — not yet implemented
+## 7. Implemented protections
 
-- Durable client outbox using IndexedDB.
-- Authentication for volunteers and coordinators.
-- Server-side role checks based on verified identity claims; never trust a client-supplied role.
-- Persistent request and event records, planned for DynamoDB.
-- Atomic conditional writes for event idempotency and version checks.
-- Payload-size limits, rate limiting, audit trail and observability.
-- Versioned route migration only after frontend coordination and tests.
+Report writes and sync require a verified volunteer or coordinator token. Listing,
+retrieving and updating status require coordinator access. Health and demo stock
+remain public. Missing or invalid credentials return 401. Insufficient permissions
+return 403. The loopback demo adds an /api prefix through its mount only.
 
-## 8. Storage caveat
-
-The current FastAPI prototype uses in-memory dictionaries. Its idempotency and version checks are suitable for local functional testing, but they are not durable across restarts and are not atomic across multiple worker processes. Production implementation must use database-level conditional operations or transactions.
+The PWA persists events in IndexedDB. SQLite and DynamoDB use transactions for
+receipts and versioned status changes. If a competing transaction cannot yet
+be read, a temporary 503 means retry with the same event. The default in-memory
+fallback is process-local and loses data on restart. See the
+[storage and audit model](INTEGRATION.md). POST and PATCH reject bodies over 64 KiB with HTTP 413 in this branch. Validation errors omit submitted values. Live cloud
+monitoring and any future versioned route migration still require team review.

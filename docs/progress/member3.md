@@ -1,5 +1,11 @@
 # Member 3 — Network resilience and security testing
 
+## 2026-12-18 · Integration branch contribution
+
+Verified the integrated suite with 73 Python tests and four browser scenarios. Anonymous, volunteer and coordinator checks passed. No live cloud tests were performed.
+
+See [integrated evidence and next steps](../INTEGRATION.md).
+
 ## PR #5 integration and retest
 
 - Integrated main at 0ac9800, keeping the authenticated versions of all four

@@ -6,30 +6,44 @@ WarmReach is a volunteer-assisted, offline-first coordination prototype for cold
 
 The engineering focus is reliable offline-to-cloud synchronisation, network resilience, and secure backend coordination.
 
-> **Prototype limitation:** The current FastAPI backend is a local prototype using in-memory storage. It is not yet a deployed AWS service and does not yet provide durable storage, authentication, or multi-instance consistency.
+## Run the integrated demo
 
-## Current implementation status
+Use Python 3.12 and Node.js 24 with npm. From the repository root create a
+virtual environment with `python -m venv .venv`. Activate it with
+`.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on Linux.
 
-### Implemented and locally verified
-- FastAPI health endpoint.
-- Assistance-request creation, listing, retrieval, and status update prototype routes.
-- `POST /v1/sync/events` for single-event synchronisation.
-- Client-generated event IDs and server-generated request IDs.
-- Canonical payload hashing to detect conflicting reuse of an event ID.
-- Idempotent retry handling: first acceptance returns `201`, identical retry returns `200`, and changed content under the same event ID returns `409`.
-- Request version field and optimistic concurrency checks for status updates.
-- Allowed status-transition validation.
-- Nine automated tests passing across event sync and status versioning.
+```sh
+python -m pip install -r tests/reliability/requirements.txt
+cd frontend
+npm ci
+npm run build
+cd ..
+python -m backend.demo
+```
 
-### Not yet implemented
-- Browser-side IndexedDB persistence and automatic reconnect/sync worker.
-- Durable database storage (planned AWS target: DynamoDB).
-- Atomic conditional writes for concurrent updates across backend instances.
-- Authentication and role-based authorisation.
-- AWS API Gateway/Lambda deployment and CloudWatch integration.
-- Production-grade audit trail and operational monitoring.
+Open http://127.0.0.1:8765 and wait for **Offline shell ready**. Only use
+fictional demo data. The loopback launcher offers both demo roles and keeps
+records in warmreach-demo.sqlite3. It is unsuitable for hosting. The backend
+uses signed JWTs, conditional writes and a versioned status audit. No live
+AWS resources have been verified.
 
-Do not describe planned items as completed.
+## Verification
+
+With the same environment and built frontend, run from the repo root:
+
+```sh
+python -m pytest -q --runxfail backend/tests tests/reliability
+cd frontend
+npx playwright install chromium
+npm test
+```
+
+73 Python tests and four browser tests passed locally. One Starlette TestClient
+deprecation warning remains. The browser runner uses port 8766 and disposable
+storage. Set CHROME_BIN to test with an installed Chrome executable instead.
+
+[Architecture, matching, QA and demo guide](docs/INTEGRATION.md) ·
+[Recorded results](docs/member3-results.txt) · [Cloud rehearsal](infrastructure/README.md)
 
 ## Workflow
 
@@ -41,112 +55,14 @@ Do not describe planned items as completed.
 6. A coordinator reviews the request and updates its status using the current record version.
 7. The client can distinguish pending, syncing, synced, and failed states.
 
-The current backend implements steps 3–6 as an in-memory prototype. Client-side offline persistence and the complete deployed workflow remain future work.
+## Architecture
 
-## Technology
-
-| Layer | Current / intended technology |
-|---|---|
-| Backend prototype | Python, FastAPI, Pydantic |
-| API testing | FastAPI TestClient, pytest |
-| Frontend | React, Vite, TypeScript (planned) |
-| Offline queue | IndexedDB (planned) |
-| Cloud API | Amazon API Gateway + AWS Lambda (planned) |
-| Persistent storage | Amazon DynamoDB (planned) |
-| Identity | Amazon Cognito or another agreed identity integration (planned) |
-| Observability | Amazon CloudWatch (planned) |
-| Hosting | AWS Amplify Hosting (planned) |
-
-## Repository structure
-
-```text
-WarmReach/
-├── backend/
-│   ├── app/
-│   │   └── main.py
-│   ├── tests/
-│   │   ├── test_sync.py
-│   │   └── test_status_versioning.py
-│   └── requirements.txt
-├── frontend/
-├── infrastructure/
-├── ai/
-├── sample-data/
-└── docs/
-    ├── API_CONTRACT_V2.md
-    ├── IMPLEMENTATION_PLAN_HYBRID.md
-    ├── PROJECT_DIRECTION.md
-    ├── SECURITY_PRIVACY_THREAT_MODEL.md
-    ├── TEAM_HANDOFF.md
-    ├── day1-environment-checkpoint.md
-    ├── decisions.md
-    ├── runbook.md
-    └── progress/
-        └── member1.md
-```
-
-## Run the backend locally
-
-From the repository root:
-
-```bash
-python -m venv .venv
-```
-
-Activate the environment.
-
-**Git Bash:**
-```bash
-source .venv/Scripts/activate
-```
-
-**PowerShell:**
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
-
-```bash
-python -m pip install -r backend/requirements.txt
-python -m pip install pytest httpx
-```
-
-Start the API:
-
-```bash
-uvicorn backend.app.main:app --reload
-```
-
-Open the interactive API documentation at:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Health check:
-
-```text
-GET http://127.0.0.1:8000/health
-```
-
-The current implementation stores requests and processed events in Python dictionaries. Restarting the process clears this data. Do not use it for real assistance records.
-
-## Run automated tests
-
-Run from the repository root:
-
-```bash
-python -m pytest -v backend/tests/
-```
-
-Latest verified result for the event-sync and status-versioning suite:
-
-```text
-9 passed
-```
-
-A Starlette deprecation warning was observed in the test environment concerning the `httpx` integration. It did not cause test failures.
+React, TypeScript and Vite build the field and coordinator views. An IndexedDB
+outbox stores reports before upload. A service worker caches the app shell.
+FastAPI verifies access and applies changes atomically through SQLite in the
+demo or DynamoDB in the cloud adapter. We tested DynamoDB with Moto and the
+Lambda adapter with a local event. Live API Gateway, Cognito, CloudWatch and
+hosting remain pending. [Backend setup](backend/README.md)
 
 ## API summary
 
@@ -196,3 +112,8 @@ Coordinate shared API and data-model changes before implementation. Record agree
 - [Runbook](docs/runbook.md)
 - [Backend sync runbook addendum](docs/runbook-backend-sync-addendum.md)
 - [Member 1 progress](docs/progress/member1.md)
+
+- [Integration handoff](docs/INTEGRATION.md)
+- [Member 2 progress](docs/progress/member2.md)
+- [Member 3 progress](docs/progress/member3.md)
+- [Member 4 progress](docs/progress/member4.md)
