@@ -14,7 +14,7 @@ from backend.app.main import app
 
 
 @pytest.mark.parametrize("delay_ms", [0, 50])
-def test_recovery_after_service_unavailable(event, tmp_path, delay_ms):
+def test_recovery_after_service_unavailable(event, tmp_path, delay_ms, auth_headers):
     """Test-only disk queue. Reopen files between attempts, including after 503."""
     unavailable = True
 
@@ -31,6 +31,7 @@ def test_recovery_after_service_unavailable(event, tmp_path, delay_ms):
     failed = set()
     drain_ms = []
     with TestClient(impaired) as session:
+        session.headers.update(auth_headers())
         for cycle in range(3):
             unavailable = True
             for index in range(4):

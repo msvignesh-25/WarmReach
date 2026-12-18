@@ -55,16 +55,11 @@ def test_demo_text_absent_from_local_logs(client, event, caplog):
     assert event["payload"]["description"] not in caplog.text
 
 
-class MissingAuthentication(AssertionError):
-    """Only the observed anonymous success is an expected failure."""
-
-
 @pytest.mark.parametrize("operation", ["submit", "list", "update"])
-@pytest.mark.xfail(strict=True, raises=MissingAuthentication,
-                   reason="Local prototype lacks authentication. Revisit with verified identities.")
 def test_unauthenticated_access_denied(client, event, operation):
     from backend.app import main
 
+    del client.headers["Authorization"]
     if operation == "submit":
         response = client.post(SYNC, json=event)
     elif operation == "list":
@@ -73,12 +68,66 @@ def test_unauthenticated_access_denied(client, event, operation):
         # Seed through the local business function, independent of HTTP authentication.
         report = main.create_assistance_request(main.AssistanceRequestCreate(**event["payload"]))
         path = REPORTS + "/" + report["request_id"] + "/status"
-        response = client.patch(path, json={"expected_version": 1, "status": "REVIEWED"})
+        response = client.patch(
+            path,
+            json={"expected_version": 1, "status": "REVIEWED"},
+        )
     print(f"anonymous {operation}: expected=401 observed={response.status_code}")
-    if response.status_code == (201 if operation == "submit" else 200):
-        raise MissingAuthentication(f"Anonymous {operation} returned {response.status_code}")
     assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
     if operation == "update":
         assert main.requests_store[report["request_id"]]["status"] == "PENDING_REVIEW"
     elif operation == "submit":
         assert not main.requests_store and not main.events_store
+
+
+def test_volunteer_can_submit_but_cannot_list_or_update(client, event, auth_headers):
+    volunteer = auth_headers("volunteer")
+    submitted = client.post(SYNC, json=event, headers=volunteer)
+    assert submitted.status_code == 201
+
+    assert client.get(REPORTS, headers=volunteer).status_code == 403
+    request_id = submitted.json()["request_id"]
+    update = client.patch(
+        f"{REPORTS}/{request_id}/status",
+        json={"expected_version": 1, "status": "REVIEWED", "role": "coordinator"},
+        headers=volunteer,
+    )
+    assert update.status_code == 403
+    record = client.get(f"{REPORTS}/{request_id}", headers=auth_headers("coordinator")).json()
+    assert (record["status"], record["version"]) == ("PENDING_REVIEW", 1)
+    print("volunteer submit=201 list=403 update=403 preserved=PENDING_REVIEW/v1")
+
+
+def test_coordinator_can_list_and_update(client, event, auth_headers):
+    created = client.post(SYNC, json=event, headers=auth_headers("volunteer"))
+    assert created.status_code == 201
+    request_id = created.json()["request_id"]
+
+    listed = client.get(REPORTS, headers=auth_headers("coordinator"))
+    assert listed.status_code == 200
+    assert listed.json()["count"] == 1
+
+    updated = client.patch(
+        f"{REPORTS}/{request_id}/status",
+        json={"expected_version": 1, "status": "REVIEWED"},
+        headers=auth_headers("coordinator"),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "REVIEWED"
+    assert updated.json()["version"] == 2
+    print("coordinator list=200 update=200 saved=REVIEWED/v2")
+
+
+@pytest.mark.parametrize("claims", [
+    {"exp": 1},
+    {"sub": "test-user", "role": "coordinator", "iss": "wrong", "aud": "warmreach-api"},
+])
+def test_expired_or_wrong_issuer_token_is_rejected(client, auth_headers, claims):
+    response = client.get(REPORTS, headers=auth_headers(**claims))
+    assert response.status_code == 401
+
+
+def test_invalid_signature_is_rejected(client):
+    response = client.get(REPORTS, headers={"Authorization": "Bearer invalid.token.value"})
+    assert response.status_code == 401

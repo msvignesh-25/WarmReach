@@ -17,7 +17,7 @@ REPORTS = "/assistance-requests"
 
 
 @pytest.mark.parametrize("failure", ["disconnect", "read_timeout"])
-def test_connection_lost_after_acceptance(event, failure):
+def test_connection_lost_after_acceptance(event, failure, auth_headers):
     """Withhold the first response body until the TCP client disconnects."""
     accepted = threading.Event()
     release = threading.Event()
@@ -48,7 +48,7 @@ def test_connection_lost_after_acceptance(event, failure):
             while not server.started:
                 assert worker.is_alive() and monotonic() < deadline, "Server startup failed"
                 worker.join(0.01)
-            headers = {"Content-Type": "application/json"}
+            headers = {"Content-Type": "application/json", **auth_headers()}
             body = json.dumps(event)
             first.request("POST", SYNC, body, headers)
             assert accepted.wait(5), "Backend did not produce the first acknowledgement"
@@ -66,7 +66,7 @@ def test_connection_lost_after_acceptance(event, failure):
             response = retry.getresponse()
             assert response.status == 200
             assert json.load(response) == dict(sent[0], result="ALREADY_PROCESSED", duplicate=True)
-            retry.request("GET", REPORTS)
+            retry.request("GET", REPORTS, headers=headers)
             assert json.load(retry.getresponse())["count"] == 1
             print(f"{failure}: accepted=201 retry=200 duplicate=true records=1")
         finally:

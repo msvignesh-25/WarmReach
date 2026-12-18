@@ -1,9 +1,38 @@
 from uuid import uuid4
-
+from datetime import datetime, timedelta, timezone
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import main
+
+TEST_SECRET = "test-only-signing-key-with-sufficient-length"
+
+
+@pytest.fixture(autouse=True)
+def authentication_settings(monkeypatch):
+    monkeypatch.setenv("AUTH_JWT_SECRET", TEST_SECRET)
+    monkeypatch.setenv("AUTH_JWT_ISSUER", "warmreach-tests")
+    monkeypatch.setenv("AUTH_JWT_AUDIENCE", "warmreach-api")
+    monkeypatch.delenv("AUTH_JWT_JWKS_URL", raising=False)
+
+
+@pytest.fixture
+def auth_headers():
+    def make_headers(role="coordinator", **claims):
+        now = datetime.now(timezone.utc)
+        token_claims = {
+            "sub": "test-user",
+            "role": role,
+            "iss": "warmreach-tests",
+            "aud": "warmreach-api",
+            "iat": now,
+            "exp": now + timedelta(minutes=5),
+        }
+        token_claims.update(claims)
+        token = jwt.encode(token_claims, TEST_SECRET, algorithm="HS256")
+        return {"Authorization": f"Bearer {token}"}
+    return make_headers
 
 
 @pytest.fixture(autouse=True)
@@ -14,8 +43,9 @@ def isolated_stores(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(auth_headers):
     with TestClient(main.app) as session:
+        session.headers.update(auth_headers())
         yield session
 
 
