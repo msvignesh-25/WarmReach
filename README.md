@@ -40,12 +40,12 @@ npx playwright install chromium
 npm test
 ```
 
-73 Python tests and four browser tests passed locally. One Starlette TestClient
+74 Python tests and four browser tests passed locally. One Starlette TestClient
 deprecation warning remains. The browser runner uses port 8766 and disposable
 storage. Set CHROME_BIN to test with an installed Chrome executable instead.
 
 [Architecture, matching, QA and demo guide](docs/INTEGRATION.md) ·
-[Recorded results](docs/member3-results.txt) · [Cloud rehearsal](infrastructure/README.md)
+[Recorded results](docs/member3-results.txt) · [AWS release and verification](infrastructure/README.md)
 
 ## Workflow
 

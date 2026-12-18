@@ -1,3 +1,4 @@
+import asyncio
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 import jwt
@@ -66,3 +67,14 @@ def event():
             "language": "en",
         },
     }
+
+
+@pytest.fixture
+def lambda_loop():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        yield
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)

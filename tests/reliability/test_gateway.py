@@ -1,22 +1,9 @@
 """Exercise the HTTP API v2 adapter locally without AWS credentials."""
-import asyncio
 import json
 
-import pytest
 from mangum import Mangum
 
 from backend.app.main import app
-
-
-@pytest.fixture
-def lambda_loop():
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        yield
-    finally:
-        loop.close()
-        asyncio.set_event_loop(None)
 
 
 def test_gateway_event_and_authentication(auth_headers, lambda_loop):
