@@ -1,50 +1,68 @@
-# Member 1 — AWS / Backend / Integration Progress
+# Member 1 — Backend / AWS / Integration Progress
 
-## 2026-12-17 — Initial repository and environment check
+## 17 December 2026 — Backend event sync and status versioning
 
 ### Completed
-- Initial WarmReach repository commit pushed to GitHub.
-- Ran `git fetch origin main`; remote `main` was fetched into `FETCH_HEAD`.
-- Checked local development tools in Git Bash on Windows.
-
-### Environment reported
-- Git: `2.56.1.windows.2`
-- Python: `3.12.10`
-- Docker CLI: `29.10.1`, build `c48360f`
-- Node.js: not found
-- npm: not found
-- AWS CLI: not found
+- Implemented `POST /v1/sync/events`.
+- Added client event ID handling and server-generated request IDs.
+- Added canonical payload hashing using SHA-256.
+- Added idempotent duplicate handling.
+- Added conflicting event ID/payload detection.
+- Added `version` to assistance request records.
+- Added `expected_version` to status update requests.
+- Added stale-version rejection.
+- Added status transition validation.
+- Added automated tests for sync and versioning.
+- Created feature branch `feat/member1-event-sync`.
+- Opened a pull request, reviewed and verified it, then merged it into `main`.
 
 ### Verification
-- `git --version` returned `2.56.1.windows.2`.
-- `python --version` returned `Python 3.12.10`.
-- `docker --version` returned `Docker version 29.10.1, build c48360f`.
-- `node --version`, `npm --version` and `aws --version` returned command-not-found errors.
-- `git fetch origin main` fetched the remote branch.
-
-### Git clarification
-The fetch output does not establish the number of commits. Check:
+Executed from repository root:
 
 ```bash
-git rev-list --count origin/main
-git log --oneline --decorate origin/main
+python -m pytest -v backend/tests/
 ```
 
-### In progress
-- Verify pip and create Python virtual environment.
-- Agree API contract with Members 2, 3 and 4.
-- Install AWS CLI v2 before CLI-based deployment.
-- Coordinate Node.js/npm setup with Member 2.
-- Test Docker daemon if Docker is needed.
+Result:
 
-### Blockers / decisions needed
-- Node.js/npm unavailable in Member 1's Git Bash environment.
-- AWS CLI unavailable in Member 1's Git Bash environment.
-- Docker daemon not yet tested.
-- API contract not yet confirmed as agreed by all four members.
+```text
+9 passed, 1 warning
+```
 
-### Handoff
-- Member 2: install and verify Node.js LTS and npm on the frontend laptop.
-- Member 3: align Bedrock extraction fields with `docs/api-contract.md`; check model access, region and cost.
-- Member 4: align synthetic data and matching logic with `docs/api-contract.md`.
-- All members: review the API contract draft and communicate changes before implementation.
+The warning was a Starlette deprecation warning concerning the `httpx` integration in `starlette.testclient`. It did not cause test failures.
+
+Also ran:
+
+```bash
+git diff --check
+```
+
+No whitespace errors were reported before commit.
+
+### Verified test coverage
+`test_sync.py`:
+- New event returns `201`.
+- Identical retry returns `200` without creating a duplicate.
+- Same event ID with changed payload returns `409`.
+- Synced request is retrievable.
+
+`test_status_versioning.py`:
+- Successful status update increments version.
+- Stale version returns `409`.
+- Invalid transition returns `409`.
+- Same status does not increment version.
+- Missing `expected_version` returns `422`.
+
+### Current limitations
+- `requests_store` and `events_store` are in-memory dictionaries.
+- Data is lost when the backend process restarts.
+- In-memory version checks are not atomic across multiple workers.
+- Authentication and role-based authorisation are not implemented.
+- DynamoDB persistence and AWS deployment are not yet implemented.
+
+### Next tasks
+- Coordinate frontend use of stable event IDs and `expected_version`.
+- Design DynamoDB event/request records and conditional writes.
+- Add authentication and server-side role checks.
+- Prepare AWS deployment after cost and IAM review.
+- Add integration tests for persistence and offline retry behaviour.
