@@ -1,11 +1,17 @@
 import hashlib
 import json
+import os
+from functools import lru_cache
+from urllib.parse import urlparse
 
 from datetime import datetime, timezone
 from uuid import uuid4, UUID
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Response
+import jwt
+from jwt import PyJWKClient
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,8 +31,135 @@ app.add_middleware(
     allow_origins=["http://localhost:5173"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+
+# Authentication supports local HS256 tokens and Cognito RS256 tokens.
+# Configure only one verifier: a local secret or a Cognito JWKS URL.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+# Roles accepted from signed JWT claims. Cognito groups should use these exact
+# lowercase names; local issuers may use the `role` claim with the same values.
+SUPPORTED_ROLES = frozenset({"volunteer", "coordinator"})
+
+
+@lru_cache(maxsize=4)
+def _jwks_client(url: str) -> PyJWKClient:
+    return PyJWKClient(url)
+
+
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=401,
+        detail="Invalid or missing authentication credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def validate_auth_configuration() -> None:
+    """Fail startup when the token verifier is missing or ambiguous."""
+    issuer = os.getenv("AUTH_JWT_ISSUER")
+    audience = os.getenv("AUTH_JWT_AUDIENCE")
+    jwks_url = os.getenv("AUTH_JWT_JWKS_URL")
+    secret = os.getenv("AUTH_JWT_SECRET")
+
+    if not issuer or not audience:
+        raise RuntimeError("AUTH_JWT_ISSUER and AUTH_JWT_AUDIENCE must be configured.")
+    if bool(jwks_url) == bool(secret):
+        raise RuntimeError("Configure exactly one of AUTH_JWT_JWKS_URL or AUTH_JWT_SECRET.")
+    if secret and len(secret) < 32:
+        raise RuntimeError("AUTH_JWT_SECRET must contain at least 32 characters.")
+    if jwks_url:
+        parsed_url = urlparse(jwks_url)
+        if parsed_url.scheme != "https" or not parsed_url.netloc:
+            raise RuntimeError("AUTH_JWT_JWKS_URL must be an HTTPS URL.")
+
+
+app.router.add_event_handler("startup", validate_auth_configuration)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _unauthorized()
+
+    token = credentials.credentials
+    issuer = os.getenv("AUTH_JWT_ISSUER")
+    audience = os.getenv("AUTH_JWT_AUDIENCE")
+    jwks_url = os.getenv("AUTH_JWT_JWKS_URL")
+    secret = os.getenv("AUTH_JWT_SECRET")
+
+    try:
+        if not issuer or not audience or bool(jwks_url) == bool(secret):
+            raise _unauthorized()
+        if jwks_url:
+            signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token).key
+            algorithms = ["RS256"]
+        elif secret and len(secret) >= 32:
+            signing_key = secret
+            algorithms = ["HS256"]
+        else:
+            raise _unauthorized()
+
+        claims = jwt.decode(
+            token,
+            signing_key,
+            algorithms=algorithms,
+            issuer=issuer,
+            options={
+                "require": ["exp", "sub"],
+                "verify_iss": True,
+                "verify_aud": False,
+            },
+        )
+        if jwks_url:
+            # Cognito access tokens use client_id and token_use=access. An ID
+            # token's aud claim must not make it valid for API authorization.
+            if claims.get("token_use") != "access" or claims.get("client_id") != audience:
+                raise _unauthorized()
+        else:
+            token_audience = claims.get("aud")
+            valid_audience = token_audience == audience or (
+                isinstance(token_audience, list) and audience in token_audience
+            )
+            if not valid_audience and claims.get("client_id") != audience:
+                raise _unauthorized()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Includes malformed, expired, bad-signature and JWKS lookup failures.
+        raise _unauthorized() from exc
+
+    return claims
+
+
+def require_roles(*allowed_roles: str):
+    def dependency(user: dict = Depends(get_current_user)) -> dict:
+        role_claim = user.get("role")
+        token_roles = user.get("cognito:groups")
+        if role_claim is not None and not isinstance(role_claim, str):
+            raise HTTPException(status_code=403, detail="Invalid role claims.")
+        if token_roles is not None and (
+            not isinstance(token_roles, list)
+            or not all(isinstance(value, str) for value in token_roles)
+        ):
+            raise HTTPException(status_code=403, detail="Invalid role claims.")
+
+        roles = set(token_roles or [])
+        if isinstance(role_claim, str):
+            roles.add(role_claim)
+        roles.intersection_update(SUPPORTED_ROLES)
+        if not roles.intersection(allowed_roles):
+            raise HTTPException(status_code=403, detail="Insufficient permissions.")
+        return user
+
+    return dependency
+
+
+authenticated_user = require_roles("volunteer", "coordinator")
+coordinator_user = require_roles("coordinator")
 
 
 # --------------------------------------------------
@@ -181,7 +314,8 @@ def health_check():
     status_code=201
 )
 def create_assistance_request(
-    request: AssistanceRequestCreate
+    request: AssistanceRequestCreate,
+    _user: dict = Depends(authenticated_user),
 ):
 
     request_id = str(uuid4())
@@ -207,7 +341,7 @@ def create_assistance_request(
 # --------------------------------------------------
 
 @app.get("/assistance-requests")
-def get_all_requests():
+def get_all_requests(_user: dict = Depends(coordinator_user)):
 
     items = list(requests_store.values())
 
@@ -222,7 +356,7 @@ def get_all_requests():
 # --------------------------------------------------
 
 @app.get("/assistance-requests/{request_id}")
-def get_request(request_id: str):
+def get_request(request_id: str, _user: dict = Depends(coordinator_user)):
 
     request = requests_store.get(request_id)
 
@@ -242,7 +376,8 @@ def get_request(request_id: str):
 @app.patch("/assistance-requests/{request_id}/status")
 def update_request_status(
     request_id: str,
-    update: StatusUpdate
+    update: StatusUpdate,
+    _user: dict = Depends(coordinator_user),
 ):
 
     request = requests_store.get(request_id)
@@ -294,7 +429,11 @@ def update_request_status(
     response_model=SyncEventResponse,
     status_code=201
 )
-def sync_event(event: SyncEventCreate, response:Response):
+def sync_event(
+    event: SyncEventCreate,
+    response: Response,
+    _user: dict = Depends(authenticated_user),
+):
 
     event_id = str(event.event_id)
 
