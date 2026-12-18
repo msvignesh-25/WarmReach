@@ -1,0 +1,53 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
+plugins: anyio-4.16.0
+collecting ... collected 33 items
+
+backend/tests/test_status_versioning.py::test_successful_status_update_increments_version PASSED
+backend/tests/test_status_versioning.py::test_stale_version_returns_409 PASSED
+backend/tests/test_status_versioning.py::test_invalid_transition_returns_409 PASSED
+backend/tests/test_status_versioning.py::test_same_status_does_not_increment_version PASSED
+backend/tests/test_status_versioning.py::test_missing_expected_version_is_rejected PASSED
+backend/tests/test_sync.py::test_new_event_returns_201 PASSED
+backend/tests/test_sync.py::test_identical_retry_returns_200_without_duplicate PASSED
+backend/tests/test_sync.py::test_same_event_id_with_different_payload_returns_409 PASSED
+backend/tests/test_sync.py::test_synced_request_is_retrievable PASSED
+tests/reliability/test_delivery.py::test_connection_lost_after_acceptance[disconnect] disconnect: accepted=201 retry=200 duplicate=true records=1
+PASSED
+tests/reliability/test_delivery.py::test_connection_lost_after_acceptance[read_timeout] read_timeout: accepted=201 retry=200 duplicate=true records=1
+PASSED
+tests/reliability/test_delivery.py::test_retry_after_json_key_reordering PASSED
+tests/reliability/test_delivery.py::test_identical_reports_with_distinct_event_ids_survive_retries PASSED
+tests/reliability/test_delivery.py::test_intermittent_delivery_and_delayed_queue acknowledged=10/10 failures=8 recovered_events=4 duplicates=3 final_drain_7_ms=26.66
+PASSED
+tests/reliability/test_delivery.py::test_late_retry_preserves_coordinator_update late retries=5 altered_payload=409 stale_update=409 preserved=REVIEWED/v2
+PASSED
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[0] delay_ms=0 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[21.4, 22.7, 21.8] median_ms=21.8
+PASSED
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[50] delay_ms=50 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[252.4, 264.9, 260.1] median_ms=260.1
+PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[uuid] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[type] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[schema] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[timestamp] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[category] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[short] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[long] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[empty] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[too_many] PASSED
+tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync[10-1] PASSED
+tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync[1000-10] PASSED
+tests/reliability/test_validation.py::test_malformed_json_does_not_create_report PASSED
+tests/reliability/test_validation.py::test_demo_text_absent_from_local_logs PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[submit] anonymous submit: expected=401 observed=201
+XFAIL
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[list] anonymous list: expected=401 observed=200
+XFAIL
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[update] anonymous update: expected=401 observed=200
+XFAIL
+
+============================== warnings summary ===============================
+StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 30 passed, 3 xfailed, 1 warning in 3.67s ===================
