@@ -2,6 +2,8 @@
 
 **Updated:** 17 December 2026
 
+> **Historical snapshot:** This checkpoint records the environment and backend status on 17 December 2026. Authentication/RBAC and later test results were added after this checkpoint; see the current [README](../README.md), [team handoff](TEAM_HANDOFF.md), and [Member 1 progress](progress/member1.md).
+
 ## 1. Member 1 local environment
 
 Reported environment:

@@ -45,7 +45,7 @@ This file records current technical decisions and implementation status. New sha
 **Date:** 17 December 2026  
 **Decision:** Status update includes `expected_version`. Successful status changes increment the request version. Stale versions and invalid transitions return `409`. A no-op update to the existing status does not increment the version.  
 **Rationale:** Prevent stale coordinator screens from silently overwriting newer updates.  
-**Status:** Implemented and tested in the in-memory prototype. Production must use an atomic database conditional update.
+**Status:** Implemented. SQLite and DynamoDB modes use atomic conditional writes; DynamoDB is simulated locally and live AWS behavior remains unverified. In-memory fallback is process-local.
 
 ## Decision 7 — Status lifecycle
 
@@ -61,9 +61,9 @@ This file records current technical decisions and implementation status. New sha
 ## Decision 8 — In-memory storage is temporary
 
 **Date:** 17 December 2026  
-**Decision:** Keep the local prototype simple, but do not treat in-memory dictionaries as production storage.  
+**Decision:** Keep a volatile in-memory fallback for isolated tests, but do not treat it as durable storage.
 **Rationale:** Fast local iteration; no persistence or multi-worker consistency.  
-**Next step:** DynamoDB with conditional writes/transactions.
+**Current implementation:** SQLite is used by the local demo; an optional DynamoDB adapter uses conditional transactions. Unset storage configuration falls back to volatile in-memory stores.
 
 ## Decision 9 — Bedrock is deferred
 
@@ -79,9 +79,18 @@ This file records current technical decisions and implementation status. New sha
 **Rationale:** Protect vulnerable people and avoid unsupported claims about real capacity or partnerships.
 
 
-## Integration branch · 18 December 2026 · proposed for team review
+## Integration implementation merged into main · 18 December 2026
 
 Use SQLite for the offline demo and conditional DynamoDB transactions for
 the cloud adapter. Keep the documented sync and status paths. The loopback
-launcher is separate from Lambda. No hosted service or spending is authorised
-by this entry. See [integration notes](INTEGRATION.md) for verification.
+launcher is separate from Lambda. This implementation does not itself authorise
+cloud spending; live deployment remains subject to team review. See
+[integration notes](INTEGRATION.md) for verification.
+
+## Decision 12 — JWT authentication and roles · merged 18 December 2026
+
+Use one configured verifier: local HS256 with `AUTH_JWT_SECRET`, or Cognito
+RS256 with the configured JWKS URL. Require issuer and audience, and in Cognito
+mode validate access-token purpose and app client ID. Supported roles are
+`volunteer` and `coordinator`, derived only from verified claims. Local tests
+cover mocked JWKS and generated keys; live Cognito remains unverified.

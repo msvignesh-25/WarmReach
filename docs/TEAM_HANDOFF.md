@@ -1,14 +1,16 @@
 # WarmReach — Team Handoff
 
-**Updated:** 18 December 2026
+**Updated:** 18 December 2026 (latest main integration)
 
 ## 1. Current project state
 
 WarmReach is a volunteer-assisted, offline-first cold-wave assistance coordination prototype.
 
-The integration branch extends the merged sync and authentication milestones.
+The latest `main` integrates the merged sync and authentication milestones,
+offline PWA, local persistence, resource suggestions, and AWS packaging work.
 Run the [local demo](../README.md) and review the [acceptance evidence](INTEGRATION.md).
-SQLite and local test identities are functional. Live AWS is unverified.
+SQLite and local test identities are functional. DynamoDB/Moto and Lambda adapter
+checks are simulations. Live AWS is unverified.
 
 ## 2. Read first
 
@@ -21,6 +23,20 @@ SQLite and local test identities are functional. Live AWS is unverified.
 7. `backend/README.md`
 
 ## 3. Current backend contract
+
+Protected routes require a bearer JWT. Local HS256 tokens use only the signed `role` claim; Cognito RS256 access tokens use only the signed `cognito:groups` list. Supported role names are `volunteer` and `coordinator`. Missing/invalid credentials return `401`; a valid identity without the required role returns `403`.
+
+| Endpoint | Access |
+|---|---|
+| `GET /health` | Public |
+| `GET /resources` | Public |
+| `POST /assistance-requests` | Volunteer, Coordinator |
+| `POST /v1/sync/events` | Volunteer, Coordinator |
+| `GET /assistance-requests` | Coordinator |
+| `GET /assistance-requests/{request_id}` | Coordinator |
+| `PATCH /assistance-requests/{request_id}/status` | Coordinator |
+
+See `README.md` for environment configuration examples. The API validates tokens but does not issue or refresh them.
 
 ### Event sync
 `POST /v1/sync/events`
@@ -58,7 +74,11 @@ The current prototype uses unversioned `/assistance-requests...` paths for reque
 ## 5. Verification
 
 See [reproduction steps](../README.md) and [recorded results](member3-results.txt).
-The integrated suite passed 73 Python checks and four Chrome scenarios locally.
+The raw output records 73 Python checks and the documented CI run includes four
+Chrome scenarios on an earlier integration revision. The latest README reports
+74 Python plus four browser tests, but matching output for that newer count is
+not present here. The 77-test result is verified only for the earlier revision;
+current-main verification should be rerun before citing a final count.
 
 ## 6. Git collaboration
 

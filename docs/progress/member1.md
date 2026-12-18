@@ -4,6 +4,12 @@
 
 Added SQLite and DynamoDB transactions, versioned audit records, a loopback demo, Lambda adapter and SAM template. Verified the API adapter and simulated DynamoDB. Live AWS, costs and IAM remain pending.
 
+The backend also verifies local HS256 JWTs or Cognito-compatible RS256 access
+tokens through JWKS, applies volunteer/coordinator permissions, and rejects
+invalid authentication configuration at startup. Test evidence and its revision
+scope are summarized in the [team handoff](../TEAM_HANDOFF.md). No live Cognito,
+AWS deployment, or production security audit has been verified.
+
 See [integrated evidence and next steps](../INTEGRATION.md).
 
 ## 17 December 2026 — Backend event sync and status versioning
@@ -59,14 +65,14 @@ No whitespace errors were reported before commit.
 - Same status does not increment version.
 - Missing `expected_version` returns `422`.
 
-### Current limitations
+### Limitations at the 17 December 2026 milestone (historical)
 - `requests_store` and `events_store` are in-memory dictionaries.
 - Data is lost when the backend process restarts.
 - In-memory version checks are not atomic across multiple workers.
 - Authentication and role-based authorisation are not implemented.
 - DynamoDB persistence and AWS deployment are not yet implemented.
 
-### Next tasks
+### Next tasks at that milestone
 - Coordinate frontend use of stable event IDs and `expected_version`.
 - Design DynamoDB event/request records and conditional writes.
 - Add authentication and server-side role checks.

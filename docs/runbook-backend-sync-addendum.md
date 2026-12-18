@@ -11,10 +11,18 @@ The local FastAPI prototype now supports:
 - Server-generated request IDs and receipt timestamps.
 - Request versioning and optimistic concurrency checks.
 - Status-transition validation.
+- JWT authentication and volunteer/coordinator authorisation.
+- Local HS256 verification and Cognito-compatible RS256/JWKS validation.
+- Startup validation for authentication configuration.
 
-The implementation is still in-memory. It is not a deployed AWS backend.
+The loopback demo uses SQLite. An optional DynamoDB adapter uses conditional
+transactions and has been simulated with Moto; unset storage configuration
+falls back to process-local memory. No live AWS deployment has been verified.
+Live Cognito, frontend login/token lifecycle, and deployed CORS remain unverified.
 
 ## 2. Start the backend
+
+Configure the authentication environment before starting. The app reads process environment variables and does not load `.env` automatically. For local development, set a random `AUTH_JWT_SECRET` of at least 32 characters, `AUTH_JWT_ISSUER`, and `AUTH_JWT_AUDIENCE`, and leave `AUTH_JWT_JWKS_URL` empty. For Cognito, leave the secret empty and set issuer, app client ID as audience, and HTTPS JWKS URL. Exactly one verifier is required. See `.env.example` and the README for examples. The API verifies tokens; it does not issue them.
 
 From the repository root, activate `.venv` and run:
 
@@ -33,16 +41,37 @@ http://127.0.0.1:8000/docs
 From the repository root:
 
 ```bash
-python -m pytest -v backend/tests/
+python -m pytest -v backend/tests tests/reliability
 ```
 
-Latest verified result:
+Recorded test evidence:
 
 ```text
-9 passed
+73 passed, 1 warning (earlier integration revision)
 ```
 
-## 4. Sync behaviour to demonstrate
+The raw output covers an earlier integration revision; the latest README reports
+74 Python plus four browser tests, without a matching raw result in this checkout.
+The one recorded warning is Starlette's HTTPX TestClient deprecation notice.
+Cognito tests use generated RSA keys and mocked JWKS, not a live user pool.
+
+## 4. Authentication and access
+
+The API supports `volunteer` and `coordinator` roles. Local HS256 tokens use only the verified `role` claim; Cognito RS256 access tokens use only the verified `cognito:groups` list. A request-body role or arbitrary role header does not grant permission.
+
+| Endpoint | Access |
+|---|---|
+| `GET /health` | Public |
+| `GET /resources` | Public |
+| `POST /assistance-requests` | Volunteer, Coordinator |
+| `POST /v1/sync/events` | Volunteer, Coordinator |
+| `GET /assistance-requests` | Coordinator |
+| `GET /assistance-requests/{request_id}` | Coordinator |
+| `PATCH /assistance-requests/{request_id}/status` | Coordinator |
+
+Missing or invalid credentials return `401 Unauthorized`; a valid token without the required role returns `403 Forbidden`.
+
+## 5. Sync behaviour to demonstrate
 
 | Test | Expected result |
 |---|---|
@@ -54,7 +83,7 @@ Latest verified result:
 | Submit stale version | `409 Conflict` |
 | Submit invalid transition | `409 Conflict` |
 
-## 5. Frontend integration rules
+## 6. Frontend integration rules
 
 - Generate a UUID once per logical report.
 - Persist the event ID and payload in IndexedDB before network submission.
@@ -64,13 +93,12 @@ Latest verified result:
 - Include that version as `expected_version` when changing status.
 - Handle `409` as a conflict requiring refresh/review, not as a generic success.
 
-## 6. Before AWS deployment
+## 7. Before AWS deployment
 
-Do not directly deploy the in-memory prototype as a production service. First:
-1. Implement DynamoDB persistence.
-2. Make event idempotency atomic with a conditional write or transaction.
-3. Make version comparison and status update atomic.
-4. Add authentication and coordinator/volunteer authorisation.
-5. Configure least-privilege IAM.
-6. Check account, region, credits, budgets and expected service costs.
-7. Add CloudWatch logging without exposing sensitive report content.
+Do not expose the local demo as a production service. Before live deployment:
+1. Verify Cognito user-pool integration, frontend sign-in/token lifecycle, and production token configuration.
+2. Verify durable restart behavior and DynamoDB transactions against AWS.
+3. Configure and review least-privilege IAM.
+4. Check account, region, credits, budgets and expected service costs.
+5. Review deployed frontend/backend CORS and throttling.
+6. Verify CloudWatch operations without logging sensitive report content.

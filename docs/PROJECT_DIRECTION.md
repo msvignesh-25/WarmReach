@@ -1,6 +1,6 @@
 # WarmReach — Project Direction
 
-**Last updated:** 17 December 2026
+**Last updated:** 18 December 2026
 
 ## 1. Project definition
 
@@ -23,7 +23,7 @@ During severe cold conditions, people may need blankets, warm clothing, food, sh
 7. A coordinator reviews the request and updates its status.
 8. Follow-up actions are recorded and synchronised.
 
-The backend currently implements the sync endpoint and status-versioning logic locally. The offline PWA is verified locally. Live cloud deployment is pending.
+The integrated local workflow includes offline PWA capture, persistent local queueing, retry, API synchronisation, and coordinator review. Live cloud deployment is pending.
 
 ## 4. Core engineering principles
 
@@ -34,6 +34,7 @@ The backend currently implements the sync endpoint and status-versioning logic l
 - Payload integrity checking.
 - Optimistic concurrency for coordinator updates.
 - Human review and explicit authorisation.
+- Verify JWTs server-side and grant coordinator permissions only from verified role claims.
 - Minimal collection and exposure of sensitive information.
 - Clear distinction between demo data and verified real-world data.
 
@@ -51,16 +52,22 @@ The backend currently implements the sync endpoint and status-versioning logic l
 - React offline capture, IndexedDB and automatic retry.
 - SQLite storage and conditional DynamoDB transactions tested with Moto.
 - Verified role enforcement and audit records. See INTEGRATION.md.
+- A local loopback launcher and Lambda/API Gateway adapter; package and simulated cloud checks are local only.
+- Deterministic synthetic resource suggestions support coordinator review; they do not reserve stock or dispatch assistance.
 
-### Planned
+### Remaining verification and planned work
 
-- API Gateway/Lambda deployment.
-- CloudWatch monitoring.
+- Live API Gateway/Lambda deployment and CloudWatch monitoring.
+- Full backend restart-durability acceptance for the integrated workflow.
+- Real Cognito sign-in and frontend access-token lifecycle.
+- Production CORS configuration and verification.
 - Optional Bedrock extraction after core workflow.
 
 ## 6. Intended cloud architecture
 
 The target deployment is a serverless AWS architecture using API Gateway, Lambda and DynamoDB, with IAM least privilege and CloudWatch observability. Amplify Hosting is the proposed frontend hosting option. These services must not be represented as deployed until verified in the AWS account.
+
+The current API verifies local HS256 tokens with an environment-provided development secret, or Cognito-compatible RS256 access tokens using configured JWKS. Local tests use synthetic signed tokens and mocked JWKS/RSA keys. Live Cognito, frontend sign-in, production configuration, and deployed CORS have not been verified. See the [API contract](API_CONTRACT_V2.md) and [security threat model](SECURITY_PRIVACY_THREAT_MODEL.md) for endpoint permissions and remaining controls.
 
 ## 7. Non-goals and safety boundaries
 

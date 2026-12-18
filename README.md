@@ -40,9 +40,19 @@ npx playwright install chromium
 npm test
 ```
 
-74 Python tests and four browser tests passed locally. One Starlette TestClient
-deprecation warning remains. The browser runner uses port 8766 and disposable
-storage. Set CHROME_BIN to test with an installed Chrome executable instead.
+The latest README-reported local run is 74 Python tests and four browser tests,
+with one Starlette TestClient deprecation warning. The browser runner uses port
+8766 and disposable storage. Set CHROME_BIN to test with an installed Chrome
+executable instead. The 74-test Python count is not accompanied by raw output
+for the current revision in the repository.
+
+**Evidence note:** The preserved raw Python output in `docs/member3-results.txt`
+records 73 passing tests on the earlier integration revision, and the documented
+GitHub Actions run verifies that revision's Python and four browser scenarios.
+The latest README reports 74 Python plus four browser tests, but no matching raw
+output or later CI run is included in the repository. The newer
+`test_cloud_contract.py` adds one Python test; the 77-test result (73 + 4) is
+therefore verified only for the earlier revision, not for current `main`.
 
 [Architecture, matching, QA and demo guide](docs/INTEGRATION.md) ·
 [Recorded results](docs/member3-results.txt) · [AWS release and verification](infrastructure/README.md)
@@ -54,7 +64,7 @@ storage. Set CHROME_BIN to test with an installed Chrome executable instead.
 3. When connectivity is available, the client sends the event to `POST /v1/sync/events`.
 4. The backend validates the event, checks its ID and payload hash, and creates a server-side assistance request if it is new.
 5. If the client times out, it retries using the **same** `event_id`.
-6. A coordinator reviews the request and updates its status using the current record version.
+6. A coordinator reviews the request and any synthetic resource suggestion, then updates its status using the current record version.
 7. The client can distinguish pending, syncing, synced, and failed states.
 
 ## Architecture
@@ -65,6 +75,14 @@ FastAPI verifies access and applies changes atomically through SQLite in the
 demo or DynamoDB in the cloud adapter. We tested DynamoDB with Moto and the
 Lambda adapter with a local event. Live API Gateway, Cognito, CloudWatch and
 hosting remain pending. [Backend setup](backend/README.md)
+
+For direct API use, configure `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE`, and
+exactly one of `AUTH_JWT_SECRET` (local HS256) or `AUTH_JWT_JWKS_URL` (Cognito
+RS256). Storage uses exactly one of `WARMREACH_DB` (SQLite path, as in the
+local demo) or `WARMREACH_TABLE` (provisioned DynamoDB table name). The
+`.env.example` selects SQLite by default; leave it empty when configuring the
+DynamoDB table. DynamoDB was simulated locally with Moto; live AWS storage has
+not been verified. The loopback demo configures its own synthetic HS256 identity.
 
 ## API summary
 
@@ -77,6 +95,22 @@ hosting remain pending. [Backend setup](backend/README.md)
 | PATCH | `/assistance-requests/{request_id}/status` | Update status using `expected_version` |
 | GET | `/resources` | List synthetic resource records |
 | POST | `/v1/sync/events` | Submit one synchronisation event |
+
+### Authentication and roles
+
+Protected routes require a `Bearer` JWT. Supported roles are `volunteer` and `coordinator`. Local HS256 tokens use the signed `role` claim; Cognito RS256 access tokens use the signed `cognito:groups` list. Role headers and request-body fields do not grant privileges.
+
+| Endpoint | Access |
+|---|---|
+| `GET /health` | Public |
+| `GET /resources` | Public |
+| `POST /assistance-requests` | Volunteer, Coordinator |
+| `POST /v1/sync/events` | Volunteer, Coordinator |
+| `GET /assistance-requests` | Coordinator |
+| `GET /assistance-requests/{request_id}` | Coordinator |
+| `PATCH /assistance-requests/{request_id}/status` | Coordinator |
+
+Missing, malformed, expired, or otherwise invalid credentials return `401 Unauthorized`. A valid token without a supported role for the endpoint returns `403 Forbidden`.
 
 The contract document distinguishes implemented prototype routes from planned versioned routes. Consult [`docs/API_CONTRACT_V2.md`](docs/API_CONTRACT_V2.md) before integrating another component.
 

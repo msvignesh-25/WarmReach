@@ -1,6 +1,6 @@
 # WarmReach API Contract — Offline Synchronisation
 
-**Status:** Partially implemented in the local FastAPI prototype. This document distinguishes the implemented contract from planned production behaviour. Coordinate changes with frontend and data owners before changing shared fields.
+**Status:** Partially implemented in the local FastAPI prototype. JWT authentication and role checks are implemented locally; live Cognito, frontend sign-in, and production deployment remain unverified. This document distinguishes current behaviour from planned production behaviour. Coordinate changes with frontend and data owners before changing shared fields.
 
 ## 1. Event model
 
@@ -93,6 +93,26 @@ The following routes are the paths currently implemented in `backend/app/main.py
 | GET | `/resources` | List synthetic resources |
 
 The versioned paths `/v1/assistance-requests...` are a possible future API migration target; they are not implemented in the current prototype.
+
+### Authentication and endpoint access
+
+Protected endpoints require `Authorization: Bearer <JWT>`. The application verifies the signature, configured issuer, expiration, and subject. Local HS256 tokens must also match `AUTH_JWT_AUDIENCE`; Cognito RS256 access tokens are verified with the configured JWKS and must contain `token_use: access` and the configured app client ID in `client_id`.
+
+The verifier is configured with issuer and audience plus exactly one mechanism: a local `AUTH_JWT_SECRET`, or `AUTH_JWT_JWKS_URL` for Cognito-compatible RS256. Invalid configuration prevents application startup. See the README for safe environment examples.
+
+Supported roles are `volunteer` and `coordinator`. Local HS256 identities use the signed `role` claim. Cognito identities use the signed `cognito:groups` list. The claims are selected according to the configured verifier; request-body roles and arbitrary role headers do not grant access.
+
+| Endpoint | Access |
+|---|---|
+| `GET /health` | Public |
+| `GET /resources` | Public |
+| `POST /assistance-requests` | Volunteer, Coordinator |
+| `POST /v1/sync/events` | Volunteer, Coordinator |
+| `GET /assistance-requests` | Coordinator |
+| `GET /assistance-requests/{request_id}` | Coordinator |
+| `PATCH /assistance-requests/{request_id}/status` | Coordinator |
+
+Missing or invalid credentials return `401 Unauthorized` with a Bearer challenge. A valid credential without the endpoint's required role returns `403 Forbidden`. Public routes do not require a token.
 
 ## 4. Status update and optimistic concurrency
 

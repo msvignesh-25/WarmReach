@@ -557,6 +557,8 @@ WarmReach is a prototype coordination platform. It does not replace emergency se
 9. Authentication and server-side role-based authorisation.
 10. Basic auditability and operational logging.
 
+Authentication and endpoint role checks are implemented in the local FastAPI prototype. Live Cognito, frontend login/token lifecycle, deployed CORS, and production rollout remain pending.
+
 **Important reliability features:**
 
 - Retry handling for failed synchronisation.
@@ -594,8 +596,8 @@ The following is the proposed technology stack. Individual AWS services and impl
 | Cloud backend | Python on AWS Lambda | Server-side event processing |
 | API | Amazon API Gateway HTTP API | HTTPS access to backend |
 | Database | Amazon DynamoDB | Persistent reports, event records and related data |
-| Authentication | Amazon Cognito (if feasible) | User authentication |
-| Authorisation | Backend role checks + IAM | Restrict privileged actions |
+| Authentication | Local HS256 or Cognito-compatible RS256/JWKS verification in the API | Verify signed bearer JWTs; live Cognito integration is pending |
+| Authorisation | Backend `volunteer` / `coordinator` checks + planned IAM | Restrict privileged API actions |
 | AI | Amazon Bedrock (optional) | Structured field suggestions from synthetic reports |
 | Frontend hosting | AWS Amplify Hosting (proposed) | Host the React application |
 | Monitoring | Amazon CloudWatch | Backend logs and operational monitoring |
@@ -669,7 +671,7 @@ The proposed deployment flow is:
 5. Lambda accesses DynamoDB using a least-privilege execution role.
 6. CloudWatch records relevant application and operational logs.
 
-Amazon Cognito may be added for authentication if it can be implemented and tested within the available time.
+The API already supports Cognito-compatible RS256 JWT verification through the configured HTTPS JWKS endpoint. Live user-pool integration and real AWS JWKS validation remain pending. The production target is Cognito; local development/tests use a separately configured HS256 secret.
 
 Bedrock remains optional. Do not introduce it into the critical report synchronisation path.
 
@@ -727,7 +729,7 @@ The four members have separate ownership areas, but all members must coordinate 
 - Event ID validation and idempotency.
 - Duplicate-event handling.
 - Version/conflict validation.
-- Authentication and server-side authorisation integration.
+- Authentication and server-side authorisation are implemented locally; live Cognito, frontend token lifecycle, and deployed CORS verification remain pending.
 - AWS deployment and operational logs.
 - Backend integration tests.
 - Final cloud deployment verification.
@@ -1006,11 +1008,11 @@ Do not implement the V2 sync contract until the team has agreed on its interface
 2. Add or refine report versioning.
 3. Implement expected-version checks for status updates where agreed.
 4. Return a conflict response for stale updates.
-5. Implement or integrate authentication.
-6. Enforce role checks on privileged backend operations.
+5. Authentication is implemented locally; configure and verify live Cognito access tokens before deployment.
+6. Backend role checks are implemented locally; verify frontend sign-in/token lifecycle and deployed authorization end to end.
 7. Prepare the AWS deployment architecture.
 8. Configure API Gateway and Lambda if the team is ready for cloud deployment.
-9. Configure DynamoDB persistence.
+9. Verify the configured DynamoDB persistence mode and its live AWS behavior.
 10. Configure least-privilege IAM permissions.
 11. Enable CloudWatch logging.
 12. Test backend integration with the deployed or local frontend.
@@ -1217,7 +1219,7 @@ The current FastAPI prototype provides:
 | PATCH | `/assistance-requests/{request_id}/status` | Update request status |
 | GET | `/resources` | List resource records |
 
-The existing prototype uses in-memory storage. Data may be lost when the server restarts.
+Storage is selected with `WARMREACH_DB` (SQLite) or `WARMREACH_TABLE` (DynamoDB); configure only one. The loopback demo defaults to SQLite. If neither is set, the API uses volatile in-memory stores and data is lost on process restart. DynamoDB behavior has been simulated locally; live AWS behavior remains unverified.
 
 These endpoints must remain functional while the new synchronisation workflow is developed.
 
@@ -1288,12 +1290,16 @@ The exact versioning fields and response format must be defined in the approved 
 
 The backend must not trust client-side role information.
 
-- Volunteer operations must be restricted to authenticated volunteers.
+- Request creation and sync require an authenticated volunteer or coordinator.
 - Coordinator operations must require coordinator permissions.
 - Privileged status changes must be checked by the backend.
 - The frontend may hide unavailable actions, but this is not a substitute for server-side authorisation.
 
 Do not expose unauthenticated public endpoints that allow arbitrary status changes.
+
+The current API uses signed bearer JWTs. Local mode verifies HS256 with `AUTH_JWT_SECRET`; Cognito-compatible mode verifies RS256 with `AUTH_JWT_JWKS_URL`. Both require the configured issuer and audience; Cognito mode also requires `token_use=access` and a matching app `client_id`. Startup requires issuer/audience, exactly one verifier, and valid verifier-specific settings. Missing or invalid credentials return `401`; authenticated users without the required role receive `403`.
+
+The only supported roles are `volunteer` and `coordinator`. Local tokens use the signed `role` claim; Cognito tokens use the signed `cognito:groups` list. Caller-supplied role headers or body fields are ignored. See `README.md` for the endpoint access matrix and local configuration example.
 
 ## 9.6 API implementation rule
 
@@ -1336,6 +1342,8 @@ If a secret is accidentally pushed, revoke or rotate it immediately. Removing it
 - Validate every incoming event on the backend.
 - Do not trust client-provided role information.
 - Enforce authorisation on privileged operations.
+- Verify JWT signature, configured issuer and audience, expiry, and subject; reject Cognito ID tokens and client ID mismatches.
+- Keep local HS256 secrets in environment configuration; production should use Cognito configuration, not a development secret.
 - Validate event IDs and payload structure.
 - Prevent duplicate event processing.
 - Reject conflicting reuse of event IDs.

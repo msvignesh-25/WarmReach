@@ -1,6 +1,6 @@
 # WarmReach — Hybrid Offline-First Implementation Plan
 
-**Status:** Active implementation plan. Progress below reflects the local integration branch on 18 December 2026, pending review.
+**Status:** Active plan reflecting the implementation merged into `main` through 18 December 2026. Live AWS deployment and production verification remain pending.
 
 ## 1. Objective
 
@@ -29,6 +29,7 @@ FastAPI prototype (current)
       +-- event idempotency
       +-- request version checks
       +-- status transition validation
+      +-- JWT authentication and role authorisation
       |
       v
 SQLite demo or transient test stores
@@ -41,7 +42,7 @@ Target cloud architecture:
 - API Gateway for HTTPS API exposure.
 - Lambda for backend execution.
 - DynamoDB for durable request/event storage.
-- Cognito or another agreed identity provider for authentication.
+- Cognito as the intended production identity provider; live integration remains pending. The API already supports Cognito-compatible RS256/JWKS validation.
 - IAM least privilege.
 - CloudWatch logs and metrics.
 - Amplify Hosting for the frontend, if confirmed by the team.
@@ -66,7 +67,8 @@ Target cloud architecture:
 - [x] Request version field.
 - [x] Optimistic concurrency check through `expected_version`.
 - [x] Status transition validation.
-- [x] Nine automated tests passing.
+- [x] JWT authentication and volunteer/coordinator role authorisation.
+- [x] Backend authentication, sync, recovery, validation, persistence, and gateway tests are present.
 
 Acceptance evidence:
 - First sync event returns `201`.
@@ -97,15 +99,18 @@ Acceptance evidence:
 - [x] Restrict request listing and status changes to coordinator role.
 - [x] Derive role from verified identity claims.
 - [x] Add audit events for status changes.
-- [x] Test 64 KiB body limits and validation redaction locally.
-- [ ] Verify configured gateway throttling in the deployment.
+- [x] Test 64 KiB body limits, validation redaction, and gateway adapter contracts locally.
+- [ ] Verify live gateway throttling and deployed policies.
 
 ### Phase 5 — AWS deployment and observability
 - [ ] Deploy API through API Gateway and Lambda.
 - [ ] Configure least-privilege IAM.
 - [ ] Configure CloudWatch logs/metrics.
 - [ ] Deploy frontend.
-- [ ] Verify end-to-end sync with a disconnected/reconnected client.
+- [ ] Integrate frontend sign-in and token lifecycle with live Cognito.
+- [x] Verify offline reload, interrupted delivery, replay, and coordinator review in local browser scenarios.
+- [ ] Verify production environment variables and deployed frontend/backend CORS configuration.
+- [ ] Verify process-restart durability using persistent storage.
 - [ ] Review billing, credits and cleanup before and after testing.
 
 ### Phase 6 — Optional AI

@@ -8,23 +8,35 @@ AUTH_JWT_ISSUER and AUTH_JWT_AUDIENCE, plus exactly one of AUTH_JWT_SECRET
 (at least 32 random characters for local testing only) or AUTH_JWT_JWKS_URL
 (HTTPS Cognito key set). Set WARMREACH_DB to a writable SQLite path or
 WARMREACH_TABLE to a provisioned DynamoDB table. Leaving both unset uses
-volatile dictionaries. Do not combine them.
+volatile dictionaries. Do not combine them. The loopback demo defaults to
+`WARMREACH_DB=warmreach-demo.sqlite3`. To use DynamoDB, leave `WARMREACH_DB`
+empty, set `WARMREACH_TABLE` to the provisioned table name, and configure the
+AWS SDK region/credentials outside the application. The DynamoDB adapter has
+been simulated with Moto; live AWS persistence is unverified.
 
 From the repo root run `python -m uvicorn backend.app.main:app`.
 Use a signed Bearer access token for report operations. See the
 [role matrix](../docs/member3-reliability.md) and [storage model](../docs/INTEGRATION.md).
+For local HS256 API-only use, configure `AUTH_JWT_SECRET` (32+ random
+characters), `AUTH_JWT_ISSUER`, and `AUTH_JWT_AUDIENCE`, and leave
+`AUTH_JWT_JWKS_URL` empty. For Cognito mode, leave the secret empty and set the
+exact issuer, app client ID as audience, and HTTPS JWKS URL. The application
+does not load `.env` automatically. The loopback demo provisions its own
+temporary synthetic identity; do not expose it beyond localhost.
 
 ## Routes currently implemented
 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/health` | Returns API health |
-| POST | `/assistance-requests` | Creates a prototype request; initial version is `1` |
-| GET | `/assistance-requests` | Lists requests |
-| GET | `/assistance-requests/{request_id}` | Retrieves one request |
-| PATCH | `/assistance-requests/{request_id}/status` | Requires `status` and `expected_version` |
+| POST | `/assistance-requests` | Volunteer or coordinator; creates request (initial version `1`) |
+| GET | `/assistance-requests` | Coordinator; lists requests |
+| GET | `/assistance-requests/{request_id}` | Coordinator; retrieves one request |
+| PATCH | `/assistance-requests/{request_id}/status` | Coordinator; requires `status` and `expected_version` |
 | GET | `/resources` | Returns synthetic demo resources |
-| POST | `/v1/sync/events` | Accepts one event and performs idempotency checks |
+| POST | `/v1/sync/events` | Volunteer or coordinator; accepts one event and performs idempotency checks |
+
+Protected routes require `Authorization: Bearer <JWT>`. Local HS256 tokens take their role only from the verified `role` claim. Cognito RS256 tokens take roles only from the verified `cognito:groups` list. Supported role names are exactly `volunteer` and `coordinator`; client-supplied role headers or body fields are ignored. Missing or invalid authentication returns `401`; an authenticated token without permission returns `403`.
 
 The `/v1/assistance-requests...` routes shown as a future target in some contract sections are **not currently implemented**. The working prototype paths are the unversioned `/assistance-requests...` paths above.
 
@@ -70,7 +82,7 @@ ASSISTED       -> CLOSED
 CLOSED         -> no further transition
 ```
 
-This is prototype-level optimistic concurrency. The dictionary lookup and update are not an atomic multi-worker transaction. Production storage must use a conditional update/transaction (for example, a DynamoDB condition on the expected version).
+SQLite and DynamoDB storage modes use transactional conditional writes for status versioning; the in-memory fallback is process-local. DynamoDB behaviour has been simulated locally with Moto, not verified against a live AWS table.
 
 ## Validation
 
@@ -88,3 +100,11 @@ Use fictional/coarse demo locations only.
 Run `python -m pytest -q --runxfail backend/tests tests/reliability` from the
 repository root. See [cloud rehearsal](../infrastructure/README.md) for
 remaining deployment, access and cost checks.
+
+The repository contains a raw 73-test Python result and a CI reference for four
+browser scenarios on an earlier integration revision. The latest README
+reports 74 Python and four browser tests, but this checkout contains no
+matching raw output or later CI result. Treat that count as reported, not
+independently verified. `WARMREACH_DB` selects SQLite;
+`WARMREACH_TABLE` selects DynamoDB; leave both unset for volatile in-memory
+storage. Do not set both.
