@@ -47,11 +47,15 @@ workflow status only. The API has no named assignee field.
 
 ## QA evidence and demo script
 
-The [Python evidence](member3-results.txt) includes 70 passing tests on Windows
+The [Python evidence](member3-results.txt) includes 73 passing tests on Windows
 with Python 3.12. The [browser scenarios](../frontend/e2e) passed in Chrome
 against a fresh SQLite database. Chrome ran the volunteer view at 375 × 800
 and the coordinator view at 1280 × 900. The dynamic tests use disposable
 storage. No deployed account or real contact information is needed.
+
+[Watch the local recording](WarmReach-demo.mp4). The 50-second clip covers
+offline reload, interrupted delivery, duplicate recovery and coordinator review.
+Use the separate test output for role-denial evidence.
 
 1. Open the local demo. Wait for Offline shell ready. Explain why a volunteer
    records a need on behalf of a person without connectivity.
@@ -87,3 +91,10 @@ review synthetic resource suggestions and update follow-up status. Version
 checks prevent stale changes, and a stable event ID prevents duplicate reports
 after interrupted delivery. Local tests cover network failures and role
 boundaries. This prototype uses fictional data and provides no emergency service.
+
+## Hosted verification
+
+[GitHub Actions run 50322355731](https://github.com/msvignesh-25/WarmReach/actions/runs/50322355731)
+passed on Ubuntu for implementation commit bbe0218, including Python tests,
+a clean npm install, the production build and Chromium browser scenarios.
+This run used a disposable local API on the runner. No AWS account was involved.

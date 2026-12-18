@@ -6,7 +6,7 @@ Verified the integrated suite with 73 Python tests and four browser scenarios. A
 
 See [integrated evidence and next steps](../INTEGRATION.md).
 
-## PR #5 integration and retest
+## Historical PR #5 integration and retest
 
 - Integrated main at 0ac9800, keeping the authenticated versions of all four
   conflicting reliability files and the earlier Member 3 documentation.
@@ -17,8 +17,8 @@ See [integrated evidence and next steps](../INTEGRATION.md).
 - Ran python -m pytest -v -s --strict-markers --runxfail backend/tests tests/reliability.
   All 65 passed. One HTTPX deprecation warning. The three previous failures now
   return 401. Volunteer denial preserved version 1 and coordinator review reached version 2.
-- Still pending are browser testing with Member 2, live Cognito and deployment
-  verification with Member 1, persistent storage and the shared payload size policy.
+- Browser testing, storage and the body limit were added in the integration branch.
+  Live Cognito and deployed cloud verification are still pending.
 
 ## 2026-12-18 · Historical results before authentication (PR #4)
 
