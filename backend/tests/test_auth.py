@@ -77,6 +77,40 @@ def cognito_api_client(cognito_verifier):
         yield client
 
 
+@pytest.mark.parametrize("audience,expected", [
+    (None, 401),
+    ("another-api", 401),
+    (["another-api", "warmreach-api"], 200),
+])
+def test_local_audience_is_independent_of_client_id(api_client, auth_headers, audience, expected):
+    headers = auth_headers(aud=audience, client_id="warmreach-api")
+    assert api_client.get("/assistance-requests", headers=headers).status_code == expected
+
+
+@pytest.mark.parametrize("role,expected", [("volunteer", 403), (None, 403), ("coordinator", 200)])
+def test_local_authorization_uses_only_role(api_client, auth_headers, role, expected):
+    groups = ["volunteer"] if role == "coordinator" else ["coordinator"]
+    headers = auth_headers(role, **{"cognito:groups": groups})
+    assert api_client.get("/assistance-requests", headers=headers).status_code == expected
+
+
+@pytest.mark.parametrize("groups,expected", [
+    (["volunteer"], 403),
+    ([], 403),
+    ("coordinator", 403),
+    (["coordinator", None], 403),
+    (["coordinator"], 200),
+])
+def test_cognito_authorization_uses_only_groups(
+    cognito_api_client, cognito_verifier, groups, expected
+):
+    make_token, _ = cognito_verifier
+    role = "volunteer" if expected == 200 else "coordinator"
+    token = make_token(role=role, **{"cognito:groups": groups})
+    headers = {"Authorization": f"Bearer {token}"}
+    assert cognito_api_client.get("/assistance-requests", headers=headers).status_code == expected
+
+
 def test_cognito_access_token_is_accepted(cognito_api_client, cognito_verifier):
     make_token, _ = cognito_verifier
     response = cognito_api_client.get(

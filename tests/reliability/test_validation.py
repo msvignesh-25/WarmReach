@@ -59,10 +59,11 @@ def test_demo_text_absent_from_local_logs(client, event, caplog):
 def test_unauthenticated_access_denied(client, event, operation):
     from backend.app import main
 
+    del client.headers["Authorization"]
     if operation == "submit":
-        response = client.post(SYNC, json=event, headers={"Authorization": ""})
+        response = client.post(SYNC, json=event)
     elif operation == "list":
-        response = client.get(REPORTS, headers={"Authorization": ""})
+        response = client.get(REPORTS)
     else:
         # Seed through the local business function, independent of HTTP authentication.
         report = main.create_assistance_request(main.AssistanceRequestCreate(**event["payload"]))
@@ -70,10 +71,10 @@ def test_unauthenticated_access_denied(client, event, operation):
         response = client.patch(
             path,
             json={"expected_version": 1, "status": "REVIEWED"},
-            headers={"Authorization": ""},
         )
     print(f"anonymous {operation}: expected=401 observed={response.status_code}")
     assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
     if operation == "update":
         assert main.requests_store[report["request_id"]]["status"] == "PENDING_REVIEW"
     elif operation == "submit":
@@ -93,7 +94,9 @@ def test_volunteer_can_submit_but_cannot_list_or_update(client, event, auth_head
         headers=volunteer,
     )
     assert update.status_code == 403
-    assert client.get(REPORTS, headers=auth_headers("coordinator")).json()["items"][0]["status"] == "PENDING_REVIEW"
+    record = client.get(f"{REPORTS}/{request_id}", headers=auth_headers("coordinator")).json()
+    assert (record["status"], record["version"]) == ("PENDING_REVIEW", 1)
+    print("volunteer submit=201 list=403 update=403 preserved=PENDING_REVIEW/v1")
 
 
 def test_coordinator_can_list_and_update(client, event, auth_headers):
@@ -113,6 +116,7 @@ def test_coordinator_can_list_and_update(client, event, auth_headers):
     assert updated.status_code == 200
     assert updated.json()["status"] == "REVIEWED"
     assert updated.json()["version"] == 2
+    print("coordinator list=200 update=200 saved=REVIEWED/v2")
 
 
 @pytest.mark.parametrize("claims", [

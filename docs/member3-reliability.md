@@ -2,15 +2,14 @@
 
 ## Scope and setup
 
-Tests use synthetic DEMO DATA and the FastAPI routes already present in main at
-13c5de49. No shared interface changes. V2 approval is unconfirmed. The sync route
+Tests use synthetic DEMO DATA and the FastAPI routes from PR #5 integrated with
+main at 0ac9800. V2 approval is unconfirmed. The sync route
 exists at /v1/sync/events. Listing and status updates still use /assistance-requests
-without a version prefix. Keep the prototype local until access controls are verified.
+without a version prefix. All accounts and signing keys in these tests are synthetic.
 
 Run from the repository root in PowerShell with Python 3.12. The first two commands
 create a local environment and install the backend and test dependencies. The third
-runs the baseline and Member 3 tests. The last exposes missing authentication as
-ordinary failures and should exit nonzero on this snapshot.
+runs all tests. The fourth checks the three anonymous operations and should pass.
 
 ```powershell
 python -m venv .venv
@@ -26,14 +25,13 @@ No external accounts, cloud services or real reports are needed.
 ## Recorded local run · 18 December 2026
 
 Windows, Python 3.12.14, FastAPI 0.168.3, pytest 9.2.0, HTTPX 0.29.0 and
-Uvicorn 0.58.0. The existing 9 tests and 21 new tests passed. Three new security
-checks failed as expected. Starlette warned about deprecated HTTPX TestClient support.
+Uvicorn 0.58.0. All 65 tests passed without expected failures. Starlette issued one HTTPX TestClient deprecation warning.
 
 | Scenario | Method | Observed result |
 | --- | --- | --- |
 | Lost acknowledgement | Hold the HTTP body after acceptance, close the TCP client, resend identical bytes on a second connection | Same request ID and timestamp, duplicate acknowledged with 200, one stored report |
 | Offline and intermittent delivery | Queue 10 synthetic events in the test, suppress five sends and discard three successful responses across multiple interruptions | 10/10 unique reports acknowledged, 8 failed attempts affecting 4 events, all 4 recovered, 3 duplicates recognised |
-| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 26.66 ms in one in-process run |
+| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 34.05 ms in one in-process run |
 | Read timeout | Hold the response body beyond the 150 ms socket read deadline, then retry the same bytes | 201 followed by 200 with the original acknowledgement identifiers and only one record |
 | Retry identity | Reverse JSON field order and replay two identical reports with distinct event IDs | Reordered keys yielded 200. Both independent reports retained their own request IDs |
 | Valid boundaries | Sync and read back 10 characters with one item and 1,000 characters with ten items | Both payloads preserved exactly |
@@ -59,30 +57,30 @@ and includes file I/O through removal of the last acknowledged event.
 
 | Added delay per retry | Failed sends | Unique reports recovered | Drain times for four reports (ms) | Median (ms) |
 | --- | ---: | ---: | --- | ---: |
-| 0 ms | 12 | 12/12 | 21.4, 22.7, 21.8 | 21.8 |
-| 50 ms | 12 | 12/12 | 252.4, 264.9, 260.1 | 260.1 |
+| 0 ms | 12 | 12/12 | 24.8, 23.7, 26.9 | 24.8 |
+| 50 ms | 12 | 12/12 | 265.2, 258.3, 262.8 | 262.8 |
 
 Both profiles recovered 100% of the queued events. The added delay applies
 inside the test wrapper. These timings measure local sequential retries only.
 No PWA retry policy, browser storage or AWS service participated.
 
-## Security findings for Member 1
+## Authentication retest on PR #5
 
-Strict run with --runxfail produced three failures. No credentials were sent.
+| Operation | Anonymous | Volunteer | Coordinator |
+| --- | --- | --- | --- |
+| POST /v1/sync/events | 401 | 201 | 201 |
+| GET /assistance-requests | 401 | 403 | 200 |
+| PATCH /assistance-requests/{id}/status | 401 | 403 | 200 |
 
-| Operation | Required for deployed demo | Local result |
-| --- | --- | --- |
-| POST /v1/sync/events | 401 without credentials | 201 |
-| GET /assistance-requests | 401 without credentials | 200 |
-| PATCH /assistance-requests/{id}/status | 401 without credentials | 200 |
+All three former anonymous failures now return a Bearer challenge. A denied volunteer
+update preserved PENDING_REVIEW at version 1. An authorised coordinator review
+advanced the report to REVIEWED at version 2.
 
-These are open release checks. Only anonymous success triggers the known-failure
-marker. Unexpected errors fail normally. A passing check also flags the marker for
-removal. When verified identities are available, update the positive fixtures to use
-test identities. Check that a volunteer receives 403 on listing and status changes,
-that the record remains unchanged, and that a coordinator can review it. Confirm
-that client-supplied role fields cannot grant privileges. Agree the total request
-size limit before adding a boundary test. Field limits alone do not prove a body cap.
+Local tokens require the configured audience and use only the signed role.
+Cognito access tokens require the configured client ID and take permissions only
+from Cognito groups. Tests use temporary RSA keys and a simulated JWKS lookup.
+They cover conflicting role sources, invalid signatures, expiry and incorrect issuers.
+Live Cognito integration and a total body size policy remain pending.
 
 ## Browser handoff for Member 2 · pending
 
@@ -103,8 +101,7 @@ browser, event counts, HTTP codes and elapsed times. Omit tokens and report text
 5. Clear only the disposable demo profile. Report observed results separately
    from the automated local measurements.
 
-Also pending are process-restart durability, authenticated role boundaries and
-deployed log checks. The snapshot contains no frontend or verified identity setup.
+The frontend, process restart durability and deployed logs remain unverified.
 
 ## Member 3 demo cues
 
@@ -112,8 +109,8 @@ deployed log checks. The snapshot contains no frontend or verified identity setu
   `python -m pytest -q -s tests/reliability/test_delivery.py`. Show the timeout,
   duplicate acknowledgement and single stored report. Then point to the stale
   update returning 409 with the reviewed record still at version 2.
-- **2:10–2:30** Until authentication lands, show the strict run above as evidence
-  of the outstanding access-control gap. Once verified test accounts exist,
-  record a volunteer's denied update (403), confirm the version is unchanged,
-  then show a coordinator's successful review (200, version 2). Keep credentials
-  off screen. Do not present the permissions segment as passing before retesting.
+- **2:10–2:30** Run
+  `python -m pytest -q -s tests/reliability/test_validation.py -k "unauthenticated or volunteer or coordinator"`.
+  Show the three 401 responses, denied volunteer update (403, version 1)
+  and successful coordinator review (200, version 2). State that the test uses
+  locally signed identities. Keep credentials off screen.

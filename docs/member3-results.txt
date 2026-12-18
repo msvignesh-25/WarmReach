@@ -1,8 +1,35 @@
 ============================= test session starts =============================
 platform win32 -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
 plugins: anyio-4.16.0
-collecting ... collected 33 items
+collecting ... collected 65 items
 
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[None-401] PASSED
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[another-api-401] PASSED
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[audience2-200] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[volunteer-403] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[None-403] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[coordinator-200] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups0-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups1-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[coordinator-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups3-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups4-200] PASSED
+backend/tests/test_auth.py::test_cognito_access_token_is_accepted PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims0] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims1] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims2] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims3] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims4] PASSED
+backend/tests/test_auth.py::test_cognito_invalid_signature_is_rejected PASSED
+backend/tests/test_auth.py::test_cognito_jwks_lookup_failure_is_rejected PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims0] PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims1] PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims2] PASSED
+backend/tests/test_auth.py::test_volunteer_can_submit_but_cannot_list_retrieve_or_update PASSED
+backend/tests/test_auth.py::test_coordinator_can_list_retrieve_and_update PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[missing] PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[conflicting] PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[weak_secret] PASSED
 backend/tests/test_status_versioning.py::test_successful_status_update_increments_version PASSED
 backend/tests/test_status_versioning.py::test_stale_version_returns_409 PASSED
 backend/tests/test_status_versioning.py::test_invalid_transition_returns_409 PASSED
@@ -18,13 +45,13 @@ tests/reliability/test_delivery.py::test_connection_lost_after_acceptance[read_t
 PASSED
 tests/reliability/test_delivery.py::test_retry_after_json_key_reordering PASSED
 tests/reliability/test_delivery.py::test_identical_reports_with_distinct_event_ids_survive_retries PASSED
-tests/reliability/test_delivery.py::test_intermittent_delivery_and_delayed_queue acknowledged=10/10 failures=8 recovered_events=4 duplicates=3 final_drain_7_ms=26.66
+tests/reliability/test_delivery.py::test_intermittent_delivery_and_delayed_queue acknowledged=10/10 failures=8 recovered_events=4 duplicates=3 final_drain_7_ms=34.05
 PASSED
 tests/reliability/test_delivery.py::test_late_retry_preserves_coordinator_update late retries=5 altered_payload=409 stale_update=409 preserved=REVIEWED/v2
 PASSED
-tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[0] delay_ms=0 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[21.4, 22.7, 21.8] median_ms=21.8
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[0] delay_ms=0 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[24.8, 23.7, 26.9] median_ms=24.8
 PASSED
-tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[50] delay_ms=50 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[252.4, 264.9, 260.1] median_ms=260.1
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[50] delay_ms=50 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[265.2, 258.3, 262.8] median_ms=262.8
 PASSED
 tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[uuid] PASSED
 tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[type] PASSED
@@ -39,15 +66,22 @@ tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync
 tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync[1000-10] PASSED
 tests/reliability/test_validation.py::test_malformed_json_does_not_create_report PASSED
 tests/reliability/test_validation.py::test_demo_text_absent_from_local_logs PASSED
-tests/reliability/test_validation.py::test_unauthenticated_access_denied[submit] anonymous submit: expected=401 observed=201
-XFAIL
-tests/reliability/test_validation.py::test_unauthenticated_access_denied[list] anonymous list: expected=401 observed=200
-XFAIL
-tests/reliability/test_validation.py::test_unauthenticated_access_denied[update] anonymous update: expected=401 observed=200
-XFAIL
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[submit] anonymous submit: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[list] anonymous list: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[update] anonymous update: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_volunteer_can_submit_but_cannot_list_or_update volunteer submit=201 list=403 update=403 preserved=PENDING_REVIEW/v1
+PASSED
+tests/reliability/test_validation.py::test_coordinator_can_list_and_update coordinator list=200 update=200 saved=REVIEWED/v2
+PASSED
+tests/reliability/test_validation.py::test_expired_or_wrong_issuer_token_is_rejected[claims0] PASSED
+tests/reliability/test_validation.py::test_expired_or_wrong_issuer_token_is_rejected[claims1] PASSED
+tests/reliability/test_validation.py::test_invalid_signature_is_rejected PASSED
 
 ============================== warnings summary ===============================
 StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-================== 30 passed, 3 xfailed, 1 warning in 3.67s ===================
+======================== 65 passed, 1 warning in 5.13s ========================

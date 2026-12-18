@@ -1,6 +1,20 @@
 # Member 3 — Network resilience and security testing
 
-## 2026-12-18
+## PR #5 integration and retest
+
+- Integrated main at 0ac9800, keeping the authenticated versions of all four
+  conflicting reliability files and the earlier Member 3 documentation.
+- Updated backend/app/main.py, backend/tests/conftest.py and backend/tests/test_auth.py
+  for provider-specific role selection and local audience checks.
+- Updated tests/reliability/test_validation.py, docs/member3-reliability.md,
+  docs/member3-results.txt and this log. No new endpoints or payload fields.
+- Ran python -m pytest -v -s --strict-markers --runxfail backend/tests tests/reliability.
+  All 65 passed. One HTTPX deprecation warning. The three previous failures now
+  return 401. Volunteer denial preserved version 1 and coordinator review reached version 2.
+- Still pending are browser testing with Member 2, live Cognito and deployment
+  verification with Member 1, persistent storage and the shared payload size policy.
+
+## 2026-12-18 · Historical results before authentication (PR #4)
 
 ### Completed
 - Added localhost disconnect and retry, intermittent delivery, delayed replay,

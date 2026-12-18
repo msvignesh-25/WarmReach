@@ -28,6 +28,8 @@ def auth_headers(authentication_settings):
             "exp": now + timedelta(minutes=5),
         }
         token_claims.update(claims)
+        if token_claims["aud"] is None:
+            del token_claims["aud"]
         token = jwt.encode(token_claims, TEST_SECRET, algorithm="HS256")
         return {"Authorization": f"Bearer {token}"}
 

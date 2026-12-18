@@ -108,10 +108,11 @@ def get_current_user(
             signing_key,
             algorithms=algorithms,
             issuer=issuer,
+            audience=None if jwks_url else audience,
             options={
                 "require": ["exp", "sub"],
                 "verify_iss": True,
-                "verify_aud": False,
+                "verify_aud": not jwks_url,
             },
         )
         if jwks_url:
@@ -119,39 +120,26 @@ def get_current_user(
             # token's aud claim must not make it valid for API authorization.
             if claims.get("token_use") != "access" or claims.get("client_id") != audience:
                 raise _unauthorized()
-        else:
-            token_audience = claims.get("aud")
-            valid_audience = token_audience == audience or (
-                isinstance(token_audience, list) and audience in token_audience
-            )
-            if not valid_audience:
-                raise _unauthorized()
     except HTTPException:
         raise
     except Exception as exc:
         # Includes malformed, expired, bad-signature and JWKS lookup failures.
         raise _unauthorized() from exc
 
-    return claims
+    # Select the role source using the verifier that authenticated this token.
+    # Never combine a provider's roles with an unrelated signed claim.
+    if jwks_url:
+        roles = claims.get("cognito:groups", [])
+    else:
+        roles = [claims.get("role")]
+    if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):
+        raise HTTPException(status_code=403, detail="Invalid role claims.")
+    return {**claims, "verified_roles": SUPPORTED_ROLES.intersection(roles)}
 
 
 def require_roles(*allowed_roles: str):
     def dependency(user: dict = Depends(get_current_user)) -> dict:
-        role_claim = user.get("role")
-        token_roles = user.get("cognito:groups")
-        if role_claim is not None and not isinstance(role_claim, str):
-            raise HTTPException(status_code=403, detail="Invalid role claims.")
-        if token_roles is not None and (
-            not isinstance(token_roles, list)
-            or not all(isinstance(value, str) for value in token_roles)
-        ):
-            raise HTTPException(status_code=403, detail="Invalid role claims.")
-
-        roles = set(token_roles or [])
-        if isinstance(role_claim, str):
-            roles.add(role_claim)
-        roles.intersection_update(SUPPORTED_ROLES)
-        if not roles.intersection(allowed_roles):
+        if user["verified_roles"].isdisjoint(allowed_roles):
             raise HTTPException(status_code=403, detail="Insufficient permissions.")
         return user
 
