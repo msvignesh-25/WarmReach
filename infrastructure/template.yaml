@@ -1,0 +1,71 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: WarmReach synthetic demo API. Review costs before deployment.
+Parameters:
+  PoolId:
+    Type: String
+    AllowedPattern: '[a-z0-9-]+_[a-zA-Z0-9]+'
+  ClientId:
+    Type: String
+  FrontendOrigin:
+    Type: String
+    AllowedPattern: 'https://[a-zA-Z0-9.-]+'
+Resources:
+  Records:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+  Gateway:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type]
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+  Backend:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      MemorySize: 256
+      Timeout: 15
+      Environment:
+        Variables:
+          AUTH_JWT_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}'
+          AUTH_JWT_JWKS_URL: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PoolId}/.well-known/jwks.json'
+          AUTH_JWT_AUDIENCE: !Ref ClientId
+          WARMREACH_TABLE: !Ref Records
+          FRONTEND_ORIGIN: !Ref FrontendOrigin
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Scan]
+              Resource: !GetAtt Records.Arn
+      Events:
+        Routes:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Gateway
+            Path: /{proxy+}
+            Method: ANY
+      LoggingConfig:
+        LogFormat: JSON
+        ApplicationLogLevel: INFO
+        LogGroup: !Ref AuditLogs
+  AuditLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+Outputs:
+  BaseUrl:
+    Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}'

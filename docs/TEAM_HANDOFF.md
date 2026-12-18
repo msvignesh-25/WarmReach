@@ -1,22 +1,14 @@
 # WarmReach — Team Handoff
 
-**Updated:** 17 December 2026
+**Updated:** 18 December 2026
 
 ## 1. Current project state
 
 WarmReach is a volunteer-assisted, offline-first cold-wave assistance coordination prototype.
 
-The backend feature branch `feat/member1-event-sync` was reviewed and merged into `main`. The merged backend milestone includes:
-- `POST /v1/sync/events`.
-- Event ID idempotency.
-- Canonical payload hashing and conflicting-payload rejection.
-- Server-generated request IDs and receipt timestamps.
-- Request versioning.
-- Optimistic concurrency checks using `expected_version`.
-- Status-transition validation.
-- Nine automated tests passing.
-
-The backend remains a local FastAPI prototype with in-memory storage. It is not yet deployed to AWS and does not yet include authentication or durable storage.
+The integration branch extends the merged sync and authentication milestones.
+Run the [local demo](../README.md) and review the [acceptance evidence](INTEGRATION.md).
+SQLite and local test identities are functional. Live AWS is unverified.
 
 ## 2. Read first
 
@@ -56,54 +48,17 @@ A successful transition increments the version. A stale version returns `409`. T
 ### Important path distinction
 The current prototype uses unversioned `/assistance-requests...` paths for request retrieval and status operations. The `/v1/assistance-requests...` paths in future API discussions are not yet implemented.
 
-## 4. Next work by owner
+## 4. Integration handoff
 
-### Member 1 — Backend / AWS
-- Review the merged implementation on `main`.
-- Add persistent storage design and DynamoDB conditional writes.
-- Plan authentication and server-side role checks.
-- Prepare API Gateway/Lambda deployment only after cost and IAM checks.
-- Keep the API contract aligned with frontend changes.
+- Member 1 — Review SAM permissions, identity provider, budget and live persistence.
+- Member 2 — Rehearse offline capture in a disposable profile on a target device.
+- Member 3 — Repeat browser, permissions and interruption tests on the deployed build.
+- Member 4 — Review team credits, demo recording, judging access and submission checklist.
 
-### Member 2 — Frontend / offline workflow
-- Implement IndexedDB outbox.
-- Persist event and UUID before network submission.
-- Implement `PENDING_SYNC`, `SYNCING`, `SYNCED`, `SYNC_FAILED`.
-- Retry with the same event ID.
-- Include `expected_version` in status updates.
-- Handle `409` stale-version responses.
+## 5. Verification
 
-### Member 3 — Network resilience / security validation
-- Test request submission under disconnected, high-latency and interrupted network conditions.
-- Verify retry behaviour and duplicate suppression.
-- Test reconnect and delayed sync.
-- Review error handling and data exposure.
-- Do not treat local in-memory storage as durable.
-
-### Member 4 — Data / QA / documentation
-- Align data model with the API contract.
-- Maintain synthetic demo records.
-- Add integration and workflow tests.
-- Verify resource data is clearly labelled as demo data.
-- Maintain demo script and submission evidence.
-
-## 5. Local backend verification
-
-From repository root:
-
-```bash
-python -m pytest -v backend/tests/
-```
-
-Latest verified result: `9 passed`.
-
-Run the local API:
-
-```bash
-uvicorn backend.app.main:app --reload
-```
-
-Swagger UI: `http://127.0.0.1:8000/docs`
+See [reproduction steps](../README.md) and [recorded results](member3-results.txt).
+The integrated suite passed 73 Python checks and four Chrome scenarios locally.
 
 ## 6. Git collaboration
 

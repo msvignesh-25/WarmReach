@@ -1,0 +1,27 @@
+{
+  "name": "warmreach",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "python run_browser_tests.py"
+  },
+  "dependencies": {
+    "idb": "^8.0.3",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5.1.2",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

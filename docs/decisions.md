@@ -77,3 +77,11 @@ This file records current technical decisions and implementation status. New sha
 **Date:** 17 December 2026  
 **Decision:** Use fictional/coarse locations and synthetic request/resource records.  
 **Rationale:** Protect vulnerable people and avoid unsupported claims about real capacity or partnerships.
+
+
+## Integration branch · 18 December 2026 · proposed for team review
+
+Use SQLite for the offline demo and conditional DynamoDB transactions for
+the cloud adapter. Keep the documented sync and status paths. The loopback
+launcher is separate from Lambda. No hosted service or spending is authorised
+by this entry. See [integration notes](INTEGRATION.md) for verification.

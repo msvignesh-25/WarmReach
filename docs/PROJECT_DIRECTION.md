@@ -23,7 +23,7 @@ During severe cold conditions, people may need blankets, warm clothing, food, sh
 7. A coordinator reviews the request and updates its status.
 8. Follow-up actions are recorded and synchronised.
 
-The backend currently implements the sync endpoint and status-versioning logic locally. The PWA offline queue and deployed cloud backend are not yet complete.
+The backend currently implements the sync endpoint and status-versioning logic locally. The offline PWA is verified locally. Live cloud deployment is pending.
 
 ## 4. Core engineering principles
 
@@ -48,13 +48,12 @@ The backend currently implements the sync endpoint and status-versioning logic l
 - Request version field.
 - `expected_version` check on status updates.
 - Allowed status-transition validation.
-- Nine automated tests passing.
+- React offline capture, IndexedDB and automatic retry.
+- SQLite storage and conditional DynamoDB transactions tested with Moto.
+- Verified role enforcement and audit records. See INTEGRATION.md.
 
 ### Planned
-- React PWA and IndexedDB outbox.
-- Automatic retry after connectivity restoration.
-- DynamoDB persistence and atomic conditional writes.
-- Authentication and role-based authorisation.
+
 - API Gateway/Lambda deployment.
 - CloudWatch monitoring.
 - Optional Bedrock extraction after core workflow.

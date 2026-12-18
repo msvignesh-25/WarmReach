@@ -1,5 +1,11 @@
 # Member 1 — Backend / AWS / Integration Progress
 
+## 2026-12-18 · Integration branch contribution
+
+Added SQLite and DynamoDB transactions, versioned audit records, a loopback demo, Lambda adapter and SAM template. Verified the API adapter and simulated DynamoDB. Live AWS, costs and IAM remain pending.
+
+See [integrated evidence and next steps](../INTEGRATION.md).
+
 ## 17 December 2026 — Backend event sync and status versioning
 
 ### Completed

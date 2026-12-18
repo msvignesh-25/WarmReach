@@ -1,6 +1,6 @@
 # WarmReach — Hybrid Offline-First Implementation Plan
 
-**Status:** Active implementation plan. Progress below reflects the backend prototype milestone verified on 17 December 2026.
+**Status:** Active implementation plan. Progress below reflects the local integration branch on 18 December 2026, pending review.
 
 ## 1. Objective
 
@@ -14,11 +14,11 @@ The system is a coordination prototype, not an emergency response service.
 Field volunteer
       |
       v
-React PWA (planned)
+React PWA
       |
-      +-- IndexedDB outbox (planned)
+      +-- IndexedDB outbox
       |
-      +-- connectivity-aware retry (planned)
+      +-- connectivity-aware retry
       |
       v
 HTTPS API
@@ -31,10 +31,10 @@ FastAPI prototype (current)
       +-- status transition validation
       |
       v
-In-memory stores (current)
+SQLite demo or transient test stores
       |
       v
-DynamoDB persistence (planned)
+DynamoDB adapter (simulated tests)
 ```
 
 Target cloud architecture:
@@ -75,29 +75,30 @@ Acceptance evidence:
 - Valid status update increments version.
 - Stale version and invalid transition return `409`.
 - Missing expected version returns `422`.
-- Combined test suite reports `9 passed`.
+- Initial backend suite reported `9 passed`. See INTEGRATION.md for the current suite.
 
 ### Phase 2 — Client offline queue
-- [ ] Generate event UUID once per logical report.
-- [ ] Persist event and ID in IndexedDB before network submission.
-- [ ] Display pending/syncing/synced/failed state.
-- [ ] Retry with the same event ID after timeout or reconnect.
-- [ ] Avoid losing queued events on refresh or tab closure.
-- [ ] Add tests for retry and local persistence behaviour.
+- [x] Generate event UUID once per logical report.
+- [x] Persist event and ID in IndexedDB before network submission.
+- [x] Display pending/syncing/synced/failed state.
+- [x] Retry with the same event ID after timeout or reconnect.
+- [x] Avoid losing queued events on refresh or tab closure.
+- [x] Add tests for retry and local persistence behaviour.
 
 ### Phase 3 — Persistent backend
-- [ ] Define DynamoDB request and event-idempotency records.
-- [ ] Persist event hash, request ID, receipt timestamp and result.
-- [ ] Use conditional writes/transactions to prevent duplicate event creation.
-- [ ] Use conditional version update for status transitions.
-- [ ] Add integration tests against a test table or controlled local environment.
+- [x] Define DynamoDB request and event-idempotency records.
+- [x] Persist event hash, request ID, receipt timestamp and result.
+- [x] Use conditional writes/transactions to prevent duplicate event creation.
+- [x] Use conditional version update for status transitions.
+- [x] Add integration tests against a test table or controlled local environment.
 
 ### Phase 4 — Identity and security
-- [ ] Authenticate volunteer event submission.
-- [ ] Restrict request listing and status changes to coordinator role.
-- [ ] Derive role from verified identity claims.
-- [ ] Add audit events for status changes.
-- [ ] Add payload limits, rate limiting and safe error handling.
+- [x] Authenticate volunteer event submission.
+- [x] Restrict request listing and status changes to coordinator role.
+- [x] Derive role from verified identity claims.
+- [x] Add audit events for status changes.
+- [x] Test 64 KiB body limits and validation redaction locally.
+- [ ] Verify configured gateway throttling in the deployment.
 
 ### Phase 5 — AWS deployment and observability
 - [ ] Deploy API through API Gateway and Lambda.
