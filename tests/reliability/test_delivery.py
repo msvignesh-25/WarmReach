@@ -7,6 +7,7 @@ from http.client import HTTPConnection
 from time import monotonic, perf_counter
 from uuid import uuid4
 
+import pytest
 import uvicorn
 
 from backend.app.main import app
@@ -15,7 +16,8 @@ SYNC = "/v1/sync/events"
 REPORTS = "/assistance-requests"
 
 
-def test_connection_lost_after_acceptance(event):
+@pytest.mark.parametrize("failure", ["disconnect", "read_timeout"])
+def test_connection_lost_after_acceptance(event, failure):
     """Withhold the first response body until the TCP client disconnects."""
     accepted = threading.Event()
     release = threading.Event()
@@ -50,6 +52,13 @@ def test_connection_lost_after_acceptance(event):
             body = json.dumps(event)
             first.request("POST", SYNC, body, headers)
             assert accepted.wait(5), "Backend did not produce the first acknowledgement"
+            if failure == "read_timeout":
+                # Headers have arrived, but acceptance is uncertain to the client.
+                first.sock.settimeout(0.15)
+                with first.getresponse() as initial:
+                    assert initial.status == 201
+                    with pytest.raises(TimeoutError):
+                        initial.read()
             first.close()  # no response body reaches the client
             release.set()
             assert sent[0]["result"] == "ACCEPTED"
@@ -59,6 +68,7 @@ def test_connection_lost_after_acceptance(event):
             assert json.load(response) == dict(sent[0], result="ALREADY_PROCESSED", duplicate=True)
             retry.request("GET", REPORTS)
             assert json.load(retry.getresponse())["count"] == 1
+            print(f"{failure}: accepted=201 retry=200 duplicate=true records=1")
         finally:
             release.set()
             first.close()
@@ -134,3 +144,4 @@ def test_late_retry_preserves_coordinator_update(client, event):
     assert stale.status_code == 409
     assert client.get(path).json() == update.json()
     assert client.get(REPORTS).json()["count"] == 1
+    print("late retries=5 altered_payload=409 stale_update=409 preserved=REVIEWED/v2")

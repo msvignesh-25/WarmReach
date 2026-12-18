@@ -1,0 +1,25 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
+collected 29 items
+
+backend\tests\test_status_versioning.py .....
+backend\tests\test_sync.py ....
+tests\reliability\test_delivery.py disconnect: accepted=201 retry=200 duplicate=true records=1
+.read_timeout: accepted=201 retry=200 duplicate=true records=1
+.acknowledged=10/10 failures=8 recovered_events=4 duplicates=3 final_drain_7_ms=27.23
+.late retries=5 altered_payload=409 stale_update=409 preserved=REVIEWED/v2
+.
+tests\reliability\test_recovery.py delay_ms=0 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[21.2, 20.2, 24.3] median_ms=21.2
+.delay_ms=50 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[262.1, 251.2, 241.1] median_ms=251.2
+.
+tests\reliability\test_validation.py ...........anonymous submit: expected=401 observed=201
+xanonymous list: expected=401 observed=200
+xanonymous update: expected=401 observed=200
+x
+
+============================== warnings summary ===============================
+..\testdeps\fastapi\testclient.py:1
+StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 26 passed, 3 xfailed, 1 warning in 3.63s ===================

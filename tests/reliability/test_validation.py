@@ -28,6 +28,12 @@ def test_invalid_event_has_no_side_effect(client, event, field, value):
     assert client.post(SYNC, json=event).status_code == 201
 
 
+def test_malformed_json_does_not_create_report(client):
+    response = client.post(SYNC, content=b'{"payload":', headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    assert client.get(REPORTS).json()["count"] == 0
+
+
 def test_demo_text_absent_from_local_logs(client, event, caplog):
     with caplog.at_level(logging.INFO):
         assert client.post(SYNC, json=event).status_code == 201
@@ -55,6 +61,7 @@ def test_unauthenticated_access_denied(client, event, operation):
         report = main.create_assistance_request(main.AssistanceRequestCreate(**event["payload"]))
         path = REPORTS + "/" + report["request_id"] + "/status"
         response = client.patch(path, json={"expected_version": 1, "status": "REVIEWED"})
+    print(f"anonymous {operation}: expected=401 observed={response.status_code}")
     if response.status_code in (200, 201):
         raise MissingAuthentication(f"Anonymous {operation} returned {response.status_code}")
     assert response.status_code == 401
