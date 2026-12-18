@@ -54,9 +54,9 @@ def test_connection_lost_after_acceptance(event, failure):
             assert accepted.wait(5), "Backend did not produce the first acknowledgement"
             if failure == "read_timeout":
                 # Headers have arrived, but acceptance is uncertain to the client.
-                first.sock.settimeout(0.15)
                 with first.getresponse() as initial:
                     assert initial.status == 201
+                    first.sock.settimeout(0.15)
                     with pytest.raises(TimeoutError):
                         initial.read()
             first.close()  # no response body reaches the client
@@ -76,6 +76,35 @@ def test_connection_lost_after_acceptance(event, failure):
             server.should_exit = True
             worker.join(5)
             assert not worker.is_alive()
+
+
+def test_retry_after_json_key_reordering(client, event):
+    """Serializing the same payload in another key order must not cause a conflict."""
+    first = client.post(SYNC, json=event)
+    assert first.status_code == 201
+    reordered = dict(reversed(list(event["payload"].items())))
+    retry = client.post(SYNC, json=dict(event, payload=reordered))
+    assert retry.status_code == 200
+    assert retry.json() == dict(first.json(), duplicate=True, result="ALREADY_PROCESSED")
+    assert client.get(REPORTS).json()["count"] == 1
+
+
+def test_identical_reports_with_distinct_event_ids_survive_retries(client, event):
+    """Two volunteers can independently submit the same synthetic description."""
+    other = dict(event, event_id=str(uuid4()))
+    receipts = {}
+    for item in (event, other):
+        response = client.post(SYNC, json=item)
+        assert response.status_code == 201
+        receipts[item["event_id"]] = response.json()["request_id"]
+    assert len(set(receipts.values())) == 2
+    for item in (other, event):
+        retry = client.post(SYNC, json=item)
+        assert retry.status_code == 200
+        assert retry.json()["request_id"] == receipts[item["event_id"]]
+    reports = client.get(REPORTS).json()
+    assert reports["count"] == 2
+    assert {row["request_id"] for row in reports["items"]} == set(receipts.values())
 
 
 def test_intermittent_delivery_and_delayed_queue(client, event):

@@ -28,6 +28,19 @@ def test_invalid_event_has_no_side_effect(client, event, field, value):
     assert client.post(SYNC, json=event).status_code == 201
 
 
+@pytest.mark.parametrize("length,count", [(10, 1), (1000, 10)])
+def test_inclusive_payload_limits_survive_sync(client, event, length, count):
+    payload = event["payload"]
+    payload["description"] = "DEMO DATA:".ljust(length, "x")
+    payload["items_requested"] = ["blanket"] * count
+    receipt = client.post(SYNC, json=event)
+    assert receipt.status_code == 201
+    report = client.get(REPORTS + "/" + receipt.json()["request_id"])
+    assert report.status_code == 200
+    assert report.json()["description"] == payload["description"]
+    assert report.json()["items_requested"] == payload["items_requested"]
+
+
 def test_malformed_json_does_not_create_report(client):
     response = client.post(SYNC, content=b'{"payload":', headers={"Content-Type": "application/json"})
     assert response.status_code == 422
@@ -62,7 +75,7 @@ def test_unauthenticated_access_denied(client, event, operation):
         path = REPORTS + "/" + report["request_id"] + "/status"
         response = client.patch(path, json={"expected_version": 1, "status": "REVIEWED"})
     print(f"anonymous {operation}: expected=401 observed={response.status_code}")
-    if response.status_code in (200, 201):
+    if response.status_code == (201 if operation == "submit" else 200):
         raise MissingAuthentication(f"Anonymous {operation} returned {response.status_code}")
     assert response.status_code == 401
     if operation == "update":

@@ -26,15 +26,17 @@ No external accounts, cloud services or real reports are needed.
 ## Recorded local run · 18 December 2026
 
 Windows, Python 3.12.14, FastAPI 0.168.3, pytest 9.2.0, HTTPX 0.29.0 and
-Uvicorn 0.58.0. The existing 9 tests and 17 new tests passed. Three new security
+Uvicorn 0.58.0. The existing 9 tests and 21 new tests passed. Three new security
 checks failed as expected. Starlette warned about deprecated HTTPX TestClient support.
 
 | Scenario | Method | Observed result |
 | --- | --- | --- |
 | Lost acknowledgement | Hold the HTTP body after acceptance, close the TCP client, resend identical bytes on a second connection | Same request ID and timestamp, duplicate acknowledged with 200, one stored report |
 | Offline and intermittent delivery | Queue 10 synthetic events in the test, suppress five sends and discard three successful responses across multiple interruptions | 10/10 unique reports acknowledged, 8 failed attempts affecting 4 events, all 4 recovered, 3 duplicates recognised |
-| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 27.23 ms in one in-process run |
+| Delayed arrival | Deliver oldest timestamp last and time the last seven events after reconnection | Seven acknowledged in 26.66 ms in one in-process run |
 | Read timeout | Hold the response body beyond the 150 ms socket read deadline, then retry the same bytes | 201 followed by 200 with the original acknowledgement identifiers and only one record |
+| Retry identity | Reverse JSON field order and replay two identical reports with distinct event IDs | Reordered keys yielded 200. Both independent reports retained their own request IDs |
+| Valid boundaries | Sync and read back 10 characters with one item and 1,000 characters with ten items | Both payloads preserved exactly |
 | Malformed JSON | Send an incomplete document | 422 and no stored report |
 | Late replay and conflict | Review a report, retry five times, change the submitted items, then submit a stale update | Both conflicts returned 409. Reviewed record stayed at version 2 |
 | Invalid data | Invalid UUID, type, schema, timestamp, category, description lengths and item counts | All nine returned 422 with no stored report. Corrected submissions succeeded |
@@ -57,8 +59,8 @@ and includes file I/O through removal of the last acknowledged event.
 
 | Added delay per retry | Failed sends | Unique reports recovered | Drain times for four reports (ms) | Median (ms) |
 | --- | ---: | ---: | --- | ---: |
-| 0 ms | 12 | 12/12 | 21.2, 20.2, 24.3 | 21.2 |
-| 50 ms | 12 | 12/12 | 262.1, 251.2, 241.1 | 251.2 |
+| 0 ms | 12 | 12/12 | 21.4, 22.7, 21.8 | 21.8 |
+| 50 ms | 12 | 12/12 | 252.4, 264.9, 260.1 | 260.1 |
 
 Both profiles recovered 100% of the queued events. The added delay applies
 inside the test wrapper. These timings measure local sequential retries only.

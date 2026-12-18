@@ -7,17 +7,19 @@
   stale updates, invalid inputs, log checks and anonymous access checks.
 - Added test setup, measurements and browser scenarios in docs/member3-reliability.md.
 
+- Verified reordered JSON keys, distinct IDs with identical reports and valid payload limits.
+
 ### Files changed
 - tests/reliability/{conftest.py,test_delivery.py,test_recovery.py,test_validation.py,requirements.txt}
 - docs/member3-reliability.md, docs/member3-results.txt and docs/progress/member3.md
 
 ### Verification
 - From repository root, python -m pytest -q -s -rx backend/tests tests/reliability
-  produced 26 passes and 3 expected failures against main at 13c5de49.
+  produced 30 passes and 3 expected failures against main at 13c5de49.
 - 10/10 simulated queued events recovered or delivered. Three duplicate retries
-  caused no additional reports. The final seven drained in 27.23 ms in one run.
+  caused no additional reports. The final seven drained in 26.66 ms in one run.
 - Recovered 24/24 reports across six simulated 503 outages. Median time for four
-  sequential retries was 21.2 ms without added delay and 251.2 ms with 50 ms per send.
+  sequential retries was 21.8 ms without added delay and 260.1 ms with 50 ms per send.
 - Confirmed that a real loopback read timeout followed by retry leaves one record.
   Malformed JSON returned 422 without creating a report.
 - With --runxfail -k unauthenticated, three checks failed. Anonymous submission,
