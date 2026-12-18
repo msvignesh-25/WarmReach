@@ -6,6 +6,8 @@ WarmReach is a volunteer-assisted, offline-first coordination prototype for cold
 
 The engineering focus is reliable offline-to-cloud synchronisation, network resilience, and secure backend coordination.
 
+[Watch the 50-second captioned walkthrough](docs/WarmReach-demo.mp4)
+
 ## Run the integrated demo
 
 Use Python 3.12 and Node.js 24 with npm. From the repository root create a
