@@ -44,15 +44,8 @@ From the repository root:
 python -m pytest -v backend/tests tests/reliability
 ```
 
-Recorded test evidence:
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending. [Current output](verification-6bfac5f.txt).
 
-```text
-73 passed, 1 warning (earlier integration revision)
-```
-
-The raw output covers an earlier integration revision; the latest README reports
-74 Python plus four browser tests, without a matching raw result in this checkout.
-The one recorded warning is Starlette's HTTPX TestClient deprecation notice.
 Cognito tests use generated RSA keys and mocked JWKS, not a live user pool.
 
 ## 4. Authentication and access

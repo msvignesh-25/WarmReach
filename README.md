@@ -40,19 +40,9 @@ npx playwright install chromium
 npm test
 ```
 
-The latest README-reported local run is 74 Python tests and four browser tests,
-with one Starlette TestClient deprecation warning. The browser runner uses port
-8766 and disposable storage. Set CHROME_BIN to test with an installed Chrome
-executable instead. The 74-test Python count is not accompanied by raw output
-for the current revision in the repository.
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending.
 
-**Evidence note:** The preserved raw Python output in `docs/member3-results.txt`
-records 73 passing tests on the earlier integration revision, and the documented
-GitHub Actions run verifies that revision's Python and four browser scenarios.
-The latest README reports 74 Python plus four browser tests, but no matching raw
-output or later CI run is included in the repository. The newer
-`test_cloud_contract.py` adds one Python test; the 77-test result (73 + 4) is
-therefore verified only for the earlier revision, not for current `main`.
+See the [test output](docs/verification-6bfac5f.txt). The browser runner uses port 8766 and disposable storage. Set CHROME_BIN to use an installed Chrome executable.
 
 [Architecture, matching, QA and demo guide](docs/INTEGRATION.md) ·
 [Recorded results](docs/member3-results.txt) · [AWS release and verification](infrastructure/README.md)

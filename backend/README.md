@@ -101,10 +101,8 @@ Run `python -m pytest -q --runxfail backend/tests tests/reliability` from the
 repository root. See [cloud rehearsal](../infrastructure/README.md) for
 remaining deployment, access and cost checks.
 
-The repository contains a raw 73-test Python result and a CI reference for four
-browser scenarios on an earlier integration revision. The latest README
-reports 74 Python and four browser tests, but this checkout contains no
-matching raw output or later CI result. Treat that count as reported, not
-independently verified. `WARMREACH_DB` selects SQLite;
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending. [Current output](../docs/verification-6bfac5f.txt).
+
+`WARMREACH_DB` selects SQLite;
 `WARMREACH_TABLE` selects DynamoDB; leave both unset for volatile in-memory
 storage. Do not set both.

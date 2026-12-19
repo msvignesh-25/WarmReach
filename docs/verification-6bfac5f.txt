@@ -1,0 +1,120 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
+plugins: anyio-4.16.0
+collecting ... collected 74 items
+
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[None-401] PASSED
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[another-api-401] PASSED
+backend/tests/test_auth.py::test_local_audience_is_independent_of_client_id[audience2-200] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[volunteer-403] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[None-403] PASSED
+backend/tests/test_auth.py::test_local_authorization_uses_only_role[coordinator-200] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups0-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups1-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[coordinator-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups3-403] PASSED
+backend/tests/test_auth.py::test_cognito_authorization_uses_only_groups[groups4-200] PASSED
+backend/tests/test_auth.py::test_cognito_access_token_is_accepted PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims0] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims1] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims2] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims3] PASSED
+backend/tests/test_auth.py::test_invalid_cognito_access_claims_are_rejected[claims4] PASSED
+backend/tests/test_auth.py::test_cognito_invalid_signature_is_rejected PASSED
+backend/tests/test_auth.py::test_cognito_jwks_lookup_failure_is_rejected PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims0] PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims1] PASSED
+backend/tests/test_auth.py::test_missing_or_malformed_role_claims_are_denied[claims2] PASSED
+backend/tests/test_auth.py::test_volunteer_can_submit_but_cannot_list_retrieve_or_update PASSED
+backend/tests/test_auth.py::test_coordinator_can_list_retrieve_and_update PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[missing] PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[conflicting] PASSED
+backend/tests/test_auth.py::test_invalid_auth_configuration_fails_startup[weak_secret] PASSED
+backend/tests/test_status_versioning.py::test_successful_status_update_increments_version PASSED
+backend/tests/test_status_versioning.py::test_stale_version_returns_409 PASSED
+backend/tests/test_status_versioning.py::test_invalid_transition_returns_409 PASSED
+backend/tests/test_status_versioning.py::test_same_status_does_not_increment_version PASSED
+backend/tests/test_status_versioning.py::test_missing_expected_version_is_rejected PASSED
+backend/tests/test_sync.py::test_new_event_returns_201 PASSED
+backend/tests/test_sync.py::test_identical_retry_returns_200_without_duplicate PASSED
+backend/tests/test_sync.py::test_same_event_id_with_different_payload_returns_409 PASSED
+backend/tests/test_sync.py::test_synced_request_is_retrievable PASSED
+tests/reliability/test_cloud_contract.py::test_release_smoke_sequence GET shell 200
+GET sw.js 200
+POST demo-session 404
+GET api 200
+GET api 401
+POST api 401
+POST api 201
+POST api 200
+GET api 403
+PATCH api 401
+PATCH api 403
+GET api 200
+PATCH api 200
+PATCH api 409
+GET api 200
+PASSED
+tests/reliability/test_delivery.py::test_connection_lost_after_acceptance[disconnect] disconnect: accepted=201 retry=200 duplicate=true records=1
+PASSED
+tests/reliability/test_delivery.py::test_connection_lost_after_acceptance[read_timeout] read_timeout: accepted=201 retry=200 duplicate=true records=1
+PASSED
+tests/reliability/test_delivery.py::test_retry_after_json_key_reordering PASSED
+tests/reliability/test_delivery.py::test_identical_reports_with_distinct_event_ids_survive_retries PASSED
+tests/reliability/test_delivery.py::test_intermittent_delivery_and_delayed_queue acknowledged=10/10 failures=8 recovered_events=4 duplicates=3 final_drain_7_ms=54.68
+PASSED
+tests/reliability/test_delivery.py::test_late_retry_preserves_coordinator_update late retries=5 altered_payload=409 stale_update=409 preserved=REVIEWED/v2
+PASSED
+tests/reliability/test_gateway.py::test_gateway_event_and_authentication PASSED
+tests/reliability/test_persistence.py::test_receipt_replay_lifecycle_and_audit[sqlite] PASSED
+tests/reliability/test_persistence.py::test_receipt_replay_lifecycle_and_audit[dynamodb] PASSED
+tests/reliability/test_persistence.py::test_competing_writes_preserve_one_effect PASSED
+tests/reliability/test_persistence.py::test_fixtures_and_public_stock PASSED
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[0] delay_ms=0 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[43.0, 39.7, 41.9] median_ms=41.9
+PASSED
+tests/reliability/test_recovery.py::test_recovery_after_service_unavailable[50] delay_ms=50 cycles=3 failed_503=12 recovered=12/12 drain_4_ms=[258.2, 271.2, 271.2] median_ms=271.2
+PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[uuid] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[type] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[schema] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[timestamp] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[category] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[short] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[long] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[empty] PASSED
+tests/reliability/test_validation.py::test_invalid_event_has_no_side_effect[too_many] PASSED
+tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync[10-1] PASSED
+tests/reliability/test_validation.py::test_inclusive_payload_limits_survive_sync[1000-10] PASSED
+tests/reliability/test_validation.py::test_malformed_json_does_not_create_report PASSED
+tests/reliability/test_validation.py::test_total_body_limit[False] PASSED
+tests/reliability/test_validation.py::test_total_body_limit[True] PASSED
+tests/reliability/test_validation.py::test_validation_response_omits_report_text PASSED
+tests/reliability/test_validation.py::test_demo_text_absent_from_local_logs PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[submit] anonymous submit: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[list] anonymous list: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_unauthenticated_access_denied[update] anonymous update: expected=401 observed=401
+PASSED
+tests/reliability/test_validation.py::test_volunteer_can_submit_but_cannot_list_or_update volunteer submit=201 list=403 update=403 preserved=PENDING_REVIEW/v1
+PASSED
+tests/reliability/test_validation.py::test_coordinator_can_list_and_update coordinator list=200 update=200 saved=REVIEWED/v2
+PASSED
+tests/reliability/test_validation.py::test_expired_or_wrong_issuer_token_is_rejected[claims0] PASSED
+tests/reliability/test_validation.py::test_expired_or_wrong_issuer_token_is_rejected[claims1] PASSED
+tests/reliability/test_validation.py::test_invalid_signature_is_rejected PASSED
+
+============================== warnings summary ===============================
+StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 74 passed, 1 warning in 13.91s ========================
+
+Running 4 tests using 1 worker
+
+  ok 1 e2e\field.spec.ts:3:1 › mobile offline reload, reconnect, resource match and full coordinator lifecycle (3.8s)
+  ok 2 e2e\field.spec.ts:43:1 › lost acknowledgement stays queued and manual retry reuses ID (959ms)
+  ok 3 e2e\resilience.spec.ts:2:1 › a bad receipt stays queued and no session reaches the shell cache (821ms)
+  ok 4 e2e\resilience.spec.ts:34:1 › coordinator sees a stale conflict without silently overwriting a newer status (942ms)
+
+  4 passed (9.9s)

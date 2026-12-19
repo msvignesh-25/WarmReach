@@ -74,11 +74,7 @@ The current prototype uses unversioned `/assistance-requests...` paths for reque
 ## 5. Verification
 
 See [reproduction steps](../README.md) and [recorded results](member3-results.txt).
-The raw output records 73 Python checks and the documented CI run includes four
-Chrome scenarios on an earlier integration revision. The latest README reports
-74 Python plus four browser tests, but matching output for that newer count is
-not present here. The 77-test result is verified only for the earlier revision;
-current-main verification should be rerun before citing a final count.
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending. [Current output](verification-6bfac5f.txt).
 
 ## 6. Git collaboration
 
