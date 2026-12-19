@@ -10,7 +10,7 @@ The latest `main` integrates the merged sync and authentication milestones,
 offline PWA, local persistence, resource suggestions, and AWS packaging work.
 Run the [local demo](../README.md) and review the [acceptance evidence](INTEGRATION.md).
 SQLite and local test identities are functional. DynamoDB/Moto and Lambda adapter
-checks are simulations. Live AWS is unverified.
+checks remain local simulations. A supplied deployment report records the `warmreach-demo` stack and synthetic Cognito/API/DynamoDB checks in `ap-south-1`; see [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md). Browser authentication, deployed offline sync, and production readiness remain unverified.
 
 ## 2. Read first
 
@@ -74,7 +74,7 @@ The current prototype uses unversioned `/assistance-requests...` paths for reque
 ## 5. Verification
 
 See [reproduction steps](../README.md) and [recorded results](member3-results.txt).
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending. [Current output](verification-6bfac5f.txt).
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack checks; browser authentication, deployed offline sync, and production checks remain pending. See [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md). [Current output](verification-6bfac5f.txt).
 
 ## 6. Git collaboration
 

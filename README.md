@@ -26,8 +26,7 @@ python -m backend.demo
 Open http://127.0.0.1:8765 and wait for **Offline shell ready**. Only use
 fictional demo data. The loopback launcher offers both demo roles and keeps
 records in warmreach-demo.sqlite3. It is unsuitable for hosting. The backend
-uses signed JWTs, conditional writes and a versioned status audit. No live
-AWS resources have been verified.
+uses signed JWTs, conditional writes and a versioned status audit. A supplied report records a demo deployment in ap-south-1; see the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). This is not a production-readiness claim.
 
 ## Verification
 
@@ -40,12 +39,12 @@ npx playwright install chromium
 npm test
 ```
 
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending.
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack and synthetic API checks. Browser authentication, deployed offline sync, and production hardening remain unverified; see the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 See the [test output](docs/verification-6bfac5f.txt). The browser runner uses port 8766 and disposable storage. Set CHROME_BIN to use an installed Chrome executable.
 
 [Architecture, matching, QA and demo guide](docs/INTEGRATION.md) ·
-[Recorded results](docs/member3-results.txt) · [AWS release and verification](infrastructure/README.md)
+[Recorded results](docs/member3-results.txt) · [AWS release notes](infrastructure/README.md) · [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md)
 
 ## Workflow
 
@@ -62,9 +61,7 @@ See the [test output](docs/verification-6bfac5f.txt). The browser runner uses po
 React, TypeScript and Vite build the field and coordinator views. An IndexedDB
 outbox stores reports before upload. A service worker caches the app shell.
 FastAPI verifies access and applies changes atomically through SQLite in the
-demo or DynamoDB in the cloud adapter. We tested DynamoDB with Moto and the
-Lambda adapter with a local event. Live API Gateway, Cognito, CloudWatch and
-hosting remain pending. [Backend setup](backend/README.md)
+demo or DynamoDB in the cloud adapter. DynamoDB was simulated locally with Moto, and a supplied report records live API Gateway, Cognito, and synthetic persistence checks. Browser login, deployed offline sync, operational monitoring review, and production hardening remain unverified. See the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). [Backend setup](backend/README.md)
 
 For direct API use, configure `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE`, and
 exactly one of `AUTH_JWT_SECRET` (local HS256) or `AUTH_JWT_JWKS_URL` (Cognito
@@ -72,7 +69,7 @@ RS256). Storage uses exactly one of `WARMREACH_DB` (SQLite path, as in the
 local demo) or `WARMREACH_TABLE` (provisioned DynamoDB table name). The
 `.env.example` selects SQLite by default; leave it empty when configuring the
 DynamoDB table. DynamoDB was simulated locally with Moto; live AWS storage has
-not been verified. The loopback demo configures its own synthetic HS256 identity.
+not been independently verified by local simulation alone; the supplied live persistence checks are summarized in the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). The loopback demo configures its own synthetic HS256 identity.
 
 ## API summary
 

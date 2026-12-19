@@ -4,8 +4,7 @@
 
 The checks on main build a Linux x86-64 Python 3.12 ZIP, lint the SAM template
 and invoke the unpacked Lambda with synthetic HTTP API v2 events in a clean
-Linux process. This is package verification. A real AWS deployment still
-requires account access and the live checks below.
+Linux process. A supplied deployment report records a live demo stack in `ap-south-1`; detailed outcomes and repeatable checks are in the [deployment and verification guide](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). This is not a production-readiness claim.
 
 The stack provisions an HTTP API, Lambda, a DynamoDB table, an admin-only
 Cognito user pool with volunteer and coordinator groups, a public app client,
@@ -44,6 +43,8 @@ public endpoints and any replacement or deletion before executing. The
 BaseUrl output serves the PWA. Do not expose backend.demo on the internet.
 
 ## Live acceptance
+
+See [AWS deployment and verification](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md) for reported live results, user setup, API/RBAC checks, DynamoDB verification, and remaining limitations.
 
 Provision two synthetic test users in the stack's Cognito pool with separate
 group memberships. Obtain short-lived access tokens via the pool's SRP client

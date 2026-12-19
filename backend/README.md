@@ -11,8 +11,7 @@ WARMREACH_TABLE to a provisioned DynamoDB table. Leaving both unset uses
 volatile dictionaries. Do not combine them. The loopback demo defaults to
 `WARMREACH_DB=warmreach-demo.sqlite3`. To use DynamoDB, leave `WARMREACH_DB`
 empty, set `WARMREACH_TABLE` to the provisioned table name, and configure the
-AWS SDK region/credentials outside the application. The DynamoDB adapter has
-been simulated with Moto; live AWS persistence is unverified.
+AWS SDK region/credentials outside the application. The DynamoDB adapter has been simulated locally with Moto. A supplied deployment report records a live synthetic persistence check; see the [AWS deployment and verification guide](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). Broader production durability and operations remain unverified.
 
 From the repo root run `python -m uvicorn backend.app.main:app`.
 Use a signed Bearer access token for report operations. See the
@@ -101,7 +100,7 @@ Run `python -m pytest -q --runxfail backend/tests tests/reliability` from the
 repository root. See [cloud rehearsal](../infrastructure/README.md) for
 remaining deployment, access and cost checks.
 
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. Live AWS verification remains pending. [Current output](../docs/verification-6bfac5f.txt).
+On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack checks; browser authentication, deployed offline sync, and production checks remain unverified. See the [AWS deployment and verification guide](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). [Current output](../docs/verification-6bfac5f.txt).
 
 `WARMREACH_DB` selects SQLite;
 `WARMREACH_TABLE` selects DynamoDB; leave both unset for volatile in-memory
