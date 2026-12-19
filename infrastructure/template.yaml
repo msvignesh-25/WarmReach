@@ -4,6 +4,8 @@ Description: WarmReach synthetic demo API. Review costs before deployment.
 Resources:
   Pool:
     Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
@@ -37,6 +39,8 @@ Resources:
       GroupName: coordinator
   Records:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:

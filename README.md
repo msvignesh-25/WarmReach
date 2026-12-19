@@ -101,6 +101,24 @@ Missing, malformed, expired, or otherwise invalid credentials return `401 Unauth
 
 The contract document distinguishes implemented prototype routes from planned versioned routes. Consult [`docs/API_CONTRACT_V2.md`](docs/API_CONTRACT_V2.md) before integrating another component.
 
+
+### Fulfilment and inventory API
+
+| Method | Route | Access |
+|---|---|---|
+| POST / GET | `/resource-points` | Coordinator |
+| POST | `/resource-points/{point_id}/inventory` | Coordinator |
+| GET | `/resource-inventory` | Coordinator |
+| PATCH | `/resource-inventory/{resource_id}` | Coordinator; signed quantity adjustment, reason, and `expected_version` |
+| POST | `/assistance-requests/{request_id}/assignments` | Coordinator; reserves exact requested quantities and verifies volunteer token |
+| GET | `/tasks` | Volunteer sees assigned tasks; coordinator sees all |
+| POST | `/tasks/{task_id}/response` | Assigned volunteer; accept/decline |
+| POST | `/tasks/{task_id}/collection` | Assigned volunteer |
+| POST | `/tasks/{task_id}/delivery` | Assigned volunteer |
+| POST | `/tasks/{task_id}/verification` | Coordinator |
+| POST | `/assistance-requests/{request_id}/cancellation` | Coordinator; unassigned requests only |
+
+A verified delivery advances a request to `ASSISTED`; only then may the coordinator close it. Declining an offer releases its reservation. New requests carry explicit per-category quantities; legacy clients that omit them remain compatible and default to one per category. Assignments must meet the exact requested quantities, so partial fulfilment is rejected. Local demo assignments accept only the fixed `demo-volunteer` subject; outside that launcher the coordinator must provide the target volunteer's signed access token, whose verified subject and volunteer role are used by the backend. See the detailed [API contract](docs/API_CONTRACT_V2.md). All inventory and request data used here are synthetic.
 ## Team ownership
 
 | Member | Primary ownership |

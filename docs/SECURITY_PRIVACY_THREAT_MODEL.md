@@ -26,6 +26,9 @@
 | Threat | Potential impact | Current / required control |
 |---|---|---|
 | Retry after timeout | Duplicate assistance requests | Implemented event-ID idempotency; client must reuse the same ID |
+| Concurrent inventory allocation | Overselling or negative stock | Inventory version is checked in a transaction with the request/task writes; competing reservations return `409` |
+| False or premature fulfilment | Request closed before assistance is delivered | Assignment, collection, delivery report, and coordinator verification are separate states; closure requires verified delivery or explicit cancellation |
+| Volunteer accesses another task | Exposure or tampering with assignments | Task reads are filtered by verified JWT `sub`; task actions require the assigned volunteer, coordinator verification requires coordinator role |
 | Same event ID reused with changed content | Event confusion or tampering | Implemented canonical payload hash comparison; reject with `409` |
 | Stale coordinator update | Overwriting a newer status | Implemented `expected_version`; SQLite and DynamoDB adapters use conditional transactions, with DynamoDB simulated locally |
 | Invalid status transition | Incorrect workflow progression | Implemented transition allowlist |
@@ -86,7 +89,7 @@ A coordinator reads a request and its version, then sends the version as `expect
 - Collect only fields needed for coordination.
 - Do not collect or expose unnecessary names, phone numbers, photographs or precise coordinates.
 - Use synthetic data for development and demos.
-- Detailed request listing, retrieval, and status updates are coordinator-only in the local API; verify these controls against deployed identities before handling real data.
+- Detailed request listing, retrieval, resource points/inventory, assignment, delivery verification and status management are coordinator-only. Volunteers may list and change only tasks assigned to their verified JWT subject. These controls have local tests; continue verifying the deployed identities and data policy before any real use.
 - Define retention and deletion rules before handling real data.
 - Do not include sensitive report content in application logs.
 
@@ -113,3 +116,11 @@ Bedrock is optional and deferred. If introduced, it may assist with structured e
 - [ ] Audit logging and CloudWatch alarms.
 - [ ] Data retention and deletion policy.
 - [ ] Security review before any real-world pilot.
+
+## 11. Fulfilment controls and limitations
+
+The current backend keeps points, inventory, tasks, requests, and audits in the existing single-table keyspace. Inventory reservation and request/task advancement use a single conditional transaction; the transaction also prevents two coordinators from reserving the same observed stock version. Declines release reservations; collection consumes reserved stock; only a coordinator verification can set the request to `ASSISTED`, and only verified requests may close. Pending/reviewed requests have an explicit cancellation endpoint.
+
+Local tests exercise SQLite and DynamoDB through Moto, including concurrent competing reservations. This does not prove live AWS race behavior. New requests carry explicit per-category quantities and allocation must exactly match them; legacy requests without the field retain the one-unit-per-category default. The loopback demo permits only the fixed `demo-volunteer` identity. Other verifier modes require a signed volunteer access token, validate it through the configured JWT verifier, and take the subject and role from verified claims; a body-supplied subject is ignored. This proves the token's signed claims but does not query Cognito's administrative directory or detect revocation before token expiry. Delivery verification remains a coordinator attestation, with no independent recipient confirmation. All current records are synthetic.
+
+Peer device transfer is not implemented. There is no envelope, simulator, acknowledgement protocol, or real transport in this branch. A browser PWA cannot assume Wi-Fi Direct access. Web Bluetooth is secure-context-only and limited availability; WebRTC still needs a signaling channel. A native Android Wi-Fi Direct companion is a candidate only if target devices are Android and field testing validates it. Review the current [API contract](API_CONTRACT_V2.md) and [implementation plan](IMPLEMENTATION_PLAN_HYBRID.md) before claiming peer exchange.

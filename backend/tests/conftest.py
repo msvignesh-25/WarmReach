@@ -44,3 +44,10 @@ def authorize_existing_test_clients(request, auth_headers):
     client = getattr(request.module, "client", None)
     if client is not None:
         client.headers.update(auth_headers())
+
+@pytest.fixture(autouse=True)
+def reset_fulfilment_store():
+    from backend.app.main import fulfillment_store
+    fulfillment_store.clear()
+    yield
+    fulfillment_store.clear()

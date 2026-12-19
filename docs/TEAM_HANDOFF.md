@@ -10,7 +10,7 @@ The latest `main` integrates the merged sync and authentication milestones,
 offline PWA, local persistence, resource suggestions, and AWS packaging work.
 Run the [local demo](../README.md) and review the [acceptance evidence](INTEGRATION.md).
 SQLite and local test identities are functional. DynamoDB/Moto and Lambda adapter
-checks remain local simulations. A supplied deployment report records the `warmreach-demo` stack and synthetic Cognito/API/DynamoDB checks in `ap-south-1`; see [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md). Browser authentication, deployed offline sync, and production readiness remain unverified.
+checks remain local simulations. The supplied deployment report records the `warmreach-demo` stack and synthetic Cognito/API/DynamoDB checks in `ap-south-1`; see [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md). Browser authentication, deployed offline sync, fulfilment workflow on AWS, and production readiness remain unverified.
 
 ## 2. Read first
 
@@ -64,6 +64,12 @@ A successful transition increments the version. A stale version returns `409`. T
 ### Important path distinction
 The current prototype uses unversioned `/assistance-requests...` paths for request retrieval and status operations. The `/v1/assistance-requests...` paths in future API discussions are not yet implemented.
 
+
+### Fulfilment handoff
+
+The local backend now owns the fulfilment state machine and stock writes. Do not use generic status PATCH calls to skip assignment or verification. New offline reports include an explicit quantity for the selected category; legacy reports without quantities retain the one-unit default. Assignment must exactly meet requested quantities. The coordinator UI displays the requested quantity and reserves that quantity from one selected stock item. It requires a verified volunteer token outside the loopback demo; the demo allows only its fixed synthetic volunteer subject. Inventory adjustments are signed deltas with reasons and cannot remove reserved stock. Peer-to-peer exchange is not implemented; define and test the protocol/simulator before selecting a target-device transport.
+
+Core new routes are listed in the [API contract](API_CONTRACT_V2.md). The earlier local result of 78 Python passes and the frontend build predate these review corrections; rerun them before treating the corrected workflow as verified. The updated browser scenarios also need a run: Chromium is installed, but the repository virtual environment currently points to an unavailable Python executable. No AWS deployment or infrastructure change was performed for these corrections.
 ## 4. Integration handoff
 
 - Member 1 — Review SAM permissions, identity provider, budget and live persistence.

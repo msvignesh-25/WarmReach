@@ -94,3 +94,11 @@ RS256 with the configured JWKS URL. Require issuer and audience, and in Cognito
 mode validate access-token purpose and app client ID. Supported roles are
 `volunteer` and `coordinator`, derived only from verified claims. Local tests
 cover mocked JWKS and generated keys; live Cognito remains unverified.
+
+## Decision 13 — Transactional request fulfilment · local implementation
+
+Keep request reports, resource points, inventory, assignments, and audit rows in the existing single-table/key-value storage model using namespaced `pk` values. Use conditional transaction writes for stock reservations, assignment state and request versions; do not add a DynamoDB index or change the deployed template for this slice. List operations use scans and are suitable only for the small synthetic demo. Inventory tracks unreserved available, reserved, and consumed units; explicit signed adjustments require a reason and cannot reduce available stock below zero. Collection consumes a reservation, decline releases it, and a coordinator verifies volunteer-reported delivery before the request may close. New requests carry explicit per-category quantities; legacy requests without them remain compatible as one unit per listed category. Partial fulfilment is rejected. Production assignment requires a volunteer access token verified using the configured JWT verifier; the loopback demo accepts only its fixed synthetic volunteer subject. Token validity does not provide an administrative directory lookup or immediate token revocation check.
+
+## Decision 14 — Peer transport remains unverified · planned
+
+Build and test a transport-neutral, versioned store-and-forward envelope and simulated transport before integrating radio/network APIs. Do not claim Wi-Fi Direct, Bluetooth, or no-internet WebRTC works in the current PWA. Browser Web Bluetooth is limited-availability and secure-context-only; WebRTC requires signaling. If target devices are Android-only, evaluate a small native Android companion using Wi-Fi Direct on actual target devices. No peer protocol or real transport is implemented in this slice.

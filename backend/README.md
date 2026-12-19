@@ -39,6 +39,18 @@ Protected routes require `Authorization: Bearer <JWT>`. Local HS256 tokens take 
 
 The `/v1/assistance-requests...` routes shown as a future target in some contract sections are **not currently implemented**. The working prototype paths are the unversioned `/assistance-requests...` paths above.
 
+
+## Request fulfilment
+
+The coordinator can create/list synthetic resource points (`POST/GET /resource-points`), add stock (`POST /resource-points/{point_id}/inventory`), list/adjust inventory (`GET /resource-inventory`, `PATCH /resource-inventory/{resource_id}`), and allocate stock using a verified volunteer access token (`POST /assistance-requests/{request_id}/assignments`). Inventory updates and assignment reservations require optimistic versions; reservation and task/request writes are atomic in SQLite and DynamoDB adapters. DynamoDB list operations scan the small prototype table.
+
+`GET /tasks` returns all tasks to a coordinator and only tasks for the verified JWT subject to a volunteer. An assigned volunteer can `POST /tasks/{task_id}/response` with `{ "expected_version": 1, "action": "accept" }` or `"decline"`; declining releases reserved stock. After acceptance, the volunteer records collection, then delivery with delivered resource IDs/quantities and `volunteer_confirmation: true`. A coordinator verifies or rejects the report at `/tasks/{task_id}/verification`. Verification advances the request to `ASSISTED`; only that verified state can be closed through the existing status endpoint. Unassigned requests can be explicitly cancelled at `/assistance-requests/{request_id}/cancellation`.
+
+All points, stock, tasks and reports in the UI are synthetic. New request payloads may include `requested_quantities`, a category-to-positive-integer map whose keys must exactly match `items_requested`. For backward compatibility, older clients omitting the map mean one unit per requested category. Assignment must match every requested quantity exactly; partial fulfilment is rejected. Inventory `available_quantity` means unreserved stock; signed adjustments require a reason and cannot remove reserved or consumed stock. Reservation, release and collection move balances among available, reserved and consumed. These changes are append-only audited.
+
+Assignment identity is derived from a verified volunteer access token in normal verifier mode; any supplied subject string is ignored. The loopback demo accepts only the fixed synthetic subject `demo-volunteer`. Do not use that local identity rule as production identity validation. Request status transitions remain constrained: use fulfilment endpoints for assignment and assistance, verify delivery before closure, and cancel only an unassigned request.
+
+The PWA's offline queue still synchronizes with the cloud API; it does not exchange queued events directly between nearby devices. Peer protocol, simulator, and real-device transport remain planned.
 ## Event synchronisation
 
 `POST /v1/sync/events` accepts an event containing:

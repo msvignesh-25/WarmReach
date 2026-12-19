@@ -43,7 +43,7 @@ test("coordinator sees a stale conflict without silently overwriting a newer sta
   const card = page.getByRole("article").filter({ hasText: note });
   await page.route("**/status", async (route) => {
     const first = await route.fetch({
-      postData: { expected_version: 1, status: "CLOSED" },
+      postData: { expected_version: 1, status: "REVIEWED" },
     });
     expect(first.status()).toBe(200);
     await route.continue();
@@ -51,5 +51,5 @@ test("coordinator sees a stale conflict without silently overwriting a newer sta
   await card.getByRole("button", { name: "reviewed" }).click();
   await expect(page.getByText(/Conflict. Refresh/)).toBeVisible();
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(card.getByText("closed · v2")).toBeVisible();
+  await expect(card.getByText("reviewed · v2")).toBeVisible();
 });

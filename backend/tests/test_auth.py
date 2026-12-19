@@ -49,7 +49,7 @@ def cognito_verifier(monkeypatch, authentication_settings):
 
     monkeypatch.setattr(main, "_jwks_client", MockJwksClient)
 
-    def make_token(**overrides):
+    def make_token(_omit=(), **overrides):
         now = datetime.now(timezone.utc)
         claims = {
             "iss": COGNITO_ISSUER,
@@ -61,6 +61,8 @@ def cognito_verifier(monkeypatch, authentication_settings):
             "exp": now + timedelta(minutes=5),
         }
         claims.update(overrides)
+        for claim in _omit:
+            claims.pop(claim, None)
         return jwt.encode(
             claims,
             signing_key,
@@ -120,11 +122,55 @@ def test_cognito_access_token_is_accepted(cognito_api_client, cognito_verifier):
     assert response.status_code == 200
 
 
+def test_cognito_volunteer_assignment_uses_verified_subject(
+    cognito_api_client, cognito_verifier
+):
+    make_token, _ = cognito_verifier
+    coordinator = {"Authorization": f"Bearer {make_token(**{'cognito:groups': ['coordinator']})}"}
+    point = cognito_api_client.post("/resource-points", headers=coordinator, json={
+        "name": "Synthetic test point", "area": "DEMO_AREA_01", "provider": "Test partner",
+    })
+    assert point.status_code == 201
+    stock = cognito_api_client.post(
+        f"/resource-points/{point.json()['point_id']}/inventory",
+        headers=coordinator,
+        json={"resource_type": "blanket", "available_quantity": 1, "reason": "Test stock"},
+    )
+    assert stock.status_code == 201
+    created = cognito_api_client.post("/assistance-requests", headers=coordinator, json={
+        "description": "Synthetic request for one blanket.", "need_category": "blanket",
+        "items_requested": ["blanket"], "location_text": "DEMO_AREA_01", "language": "en",
+    })
+    assert created.status_code == 201
+    request_id = created.json()["request_id"]
+    reviewed = cognito_api_client.patch(
+        f"/assistance-requests/{request_id}/status", headers=coordinator,
+        json={"status": "REVIEWED", "expected_version": 1},
+    )
+    assert reviewed.status_code == 200
+    volunteer_token = make_token(
+        sub="verified-cognito-volunteer", **{"cognito:groups": ["volunteer"]}
+    )
+    assigned = cognito_api_client.post(
+        f"/assistance-requests/{request_id}/assignments", headers=coordinator,
+        json={
+            "expected_version": 2,
+            "volunteer_sub": "conflicting-body-subject",
+            "volunteer_access_token": volunteer_token,
+            "allocations": [{"resource_id": stock.json()["resource_id"], "quantity": 1}],
+        },
+    )
+    assert assigned.status_code == 201
+    assert assigned.json()["volunteer_sub"] == "verified-cognito-volunteer"
+
+
 @pytest.mark.parametrize("claims", [
     {"token_use": "id", "aud": COGNITO_CLIENT_ID},
     {"client_id": "another-app-client"},
     {"iss": COGNITO_ISSUER + "/wrong"},
     {"sub": None},
+    {"sub": ""},
+    {"sub": "   "},
     {"exp": 1},
 ])
 def test_invalid_cognito_access_claims_are_rejected(
@@ -134,6 +180,27 @@ def test_invalid_cognito_access_claims_are_rejected(
     response = cognito_api_client.get(
         "/assistance-requests",
         headers={"Authorization": f"Bearer {make_token(**claims)}"},
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("missing_claim", ["exp", "sub", "token_use", "client_id"])
+def test_cognito_required_claims_are_rejected(
+    cognito_api_client, cognito_verifier, missing_claim
+):
+    make_token, _ = cognito_verifier
+    token = make_token(_omit=(missing_claim,))
+    response = cognito_api_client.get(
+        "/assistance-requests",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 401
+
+
+def test_malformed_cognito_token_is_rejected(cognito_api_client):
+    response = cognito_api_client.get(
+        "/assistance-requests",
+        headers={"Authorization": "Bearer not.a.valid-jwt"},
     )
     assert response.status_code == 401
 

@@ -17,7 +17,9 @@ REPORTS = "/assistance-requests"
     ("payload.description", "x" * 1001),
     ("payload.items_requested", []),
     ("payload.items_requested", ["blanket"] * 11),
-], ids=["uuid", "type", "schema", "timestamp", "category", "short", "long", "empty", "too_many"])
+    ("payload.requested_quantities", {"food": 2}),
+    ("payload.requested_quantities", {"blanket": 0}),
+], ids=["uuid", "type", "schema", "timestamp", "category", "short", "long", "empty", "too_many", "quantity_category_mismatch", "zero_quantity"])
 def test_invalid_event_has_no_side_effect(client, event, field, value):
     invalid = {**event, "payload": dict(event["payload"])}
     target = invalid["payload"] if field.startswith("payload.") else invalid

@@ -28,22 +28,11 @@ write the audit entry in the same transaction. The coordinator refreshes after
 a conflict. Listing scans the demo dataset. Larger deployments need pagination
 and a query-oriented index. A missing storage setting selects transient memory.
 
-## Data and resource matching
+## Request fulfilment and resource matching
 
-Use the [contract example](API_CONTRACT_V2.md) and the two examples below.
-All areas and stock are fictional. Each report has one primary need. Candidate
-stock must have the demo flag, a matching category and positive quantity.
-Exact area sorts first, then larger stock and stable ID. The dashboard shows
-the first suggestion. Demo stock areas currently use different names from the
-form's numbered areas, so labels show the actual stock area. No reservation,
-automatic dispatch, diagnosis or priority decision takes place. ASSIGNED denotes
-workflow status only. The API has no named assignee field.
+Coordinators can register synthetic resource points and inventory, review requests, reserve stock, and assign a volunteer by verified subject. Volunteers see only assigned tasks, then accept or decline, record collection, and report delivery. A coordinator verifies delivery before the request advances to `ASSISTED` and can be closed. Unassigned requests can be cancelled with a reason. Stock reservations and task/request updates use conditional transactions to prevent overselling.
 
-| Synthetic input | Expected review |
-| --- | --- |
-| Area 02, Blanket, Two blankets for the evening outreach stop. | Demo blanket stock |
-| Area 01, Warm clothing, Warm clothing for the morning stop. | Demo warm clothing stock |
-| Area 04, Food, Meals for the fictional check-in point. | No matching demo stock |
+New reports capture an explicit quantity for the selected category. Older queued reports remain compatible and are interpreted as one unit per requested category. Coordinators must allocate every requested category at its exact quantity; partial fulfilment is rejected. A collection point can contribute to one assignment. Suggestions remain advisory; no diagnosis or automatic dispatch occurs.
 
 ## QA evidence and demo script
 
@@ -70,7 +59,7 @@ Use the separate test output for role-denial evidence.
    refreshing after 409 preserves a competing update.
 5. Show anonymous 401, volunteer 403 and coordinator 200 results from the
    Python evidence. The local demo uses test identities and simulated stock.
-   Cloud operation has not been verified.
+   A separate deployment report records live API/Cognito/DynamoDB checks; broader deployed browser, offline-sync and operational checks remain unverified. See the AWS deployment guide.
 
 ## Release and submission checklist
 
@@ -91,6 +80,10 @@ review synthetic resource suggestions and update follow-up status. Version
 checks prevent stale changes, and a stable event ID prevents duplicate reports
 after interrupted delivery. Local tests cover network failures and role
 boundaries. This prototype uses fictional data and provides no emergency service.
+
+## Latest local verification
+
+The previous fulfilment implementation had a recorded result of `78 passed` across backend and reliability tests (one Starlette/httpx deprecation warning), and the Vite/TypeScript production build succeeded. That result predates the corrections in this review and does not verify them. The current corrections' production build passed. I could not rerun Python or the updated browser flow in this session because the repository virtual environment points to an unavailable Python installation, so `frontend/run_browser_tests.py` could not start. Playwright Chromium is installed; rerun the complete suite after restoring a working Python environment.
 
 ## Hosted verification
 

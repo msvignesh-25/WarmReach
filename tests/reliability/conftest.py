@@ -43,6 +43,7 @@ def isolated_stores(monkeypatch):
     # Use fresh dictionaries so even a failed test cannot leak its records.
     monkeypatch.setattr(main, "requests_store", {})
     monkeypatch.setattr(main, "events_store", {})
+    monkeypatch.setattr(main, "fulfillment_store", {})
 
 
 @pytest.fixture

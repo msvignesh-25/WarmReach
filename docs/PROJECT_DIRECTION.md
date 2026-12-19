@@ -23,7 +23,7 @@ During severe cold conditions, people may need blankets, warm clothing, food, sh
 7. A coordinator reviews the request and updates its status.
 8. Follow-up actions are recorded and synchronised.
 
-The integrated local workflow includes offline PWA capture, persistent local queueing, retry, API synchronisation, and coordinator review. Live cloud deployment is pending.
+The local implementation includes offline capture and synchronization plus backend resource reservation, volunteer task progression, delivery reporting, and coordinator verification. A demo stack deployment and synthetic AWS checks are reported in the [deployment guide](AWS_DEPLOYMENT_AND_VERIFICATION.md); browser login, deployed offline sync and production readiness remain unverified. Peer-to-peer store-and-forward is not implemented.
 
 ## 4. Core engineering principles
 
@@ -52,22 +52,24 @@ The integrated local workflow includes offline PWA capture, persistent local que
 - React offline capture, IndexedDB and automatic retry.
 - SQLite storage and conditional DynamoDB transactions tested with Moto.
 - Verified role enforcement and audit records. See INTEGRATION.md.
-- A local loopback launcher and Lambda/API Gateway adapter; package and simulated cloud checks are local only.
-- Deterministic synthetic resource suggestions support coordinator review; they do not reserve stock or dispatch assistance.
+- A local loopback launcher and Lambda/API Gateway adapter. A demo AWS stack and synthetic API/Cognito/DynamoDB checks are reported in the deployment guide; broader live and production checks remain pending.
+- Deterministic synthetic resource suggestions remain advisory and separate from the new persisted inventory workflow. Coordinators can register synthetic resource points, reserve inventory with version-checked writes, assign volunteers, and verify reported delivery. The workflow is a demo; request quantities and real-world fulfilment validation remain limited.
 
 ### Remaining verification and planned work
 
-- Live API Gateway/Lambda deployment and CloudWatch monitoring.
+- Repeat deployed Cognito/JWKS, persistence, IAM, CORS, and CloudWatch operational checks against the reported AWS demo stack.
 - Full backend restart-durability acceptance for the integrated workflow.
 - Real Cognito sign-in and frontend access-token lifecycle.
 - Production CORS configuration and verification.
+- Multi-device peer store-and-forward protocol and a real transport.
+- Explainable prioritisation and duplicate review.
 - Optional Bedrock extraction after core workflow.
 
 ## 6. Intended cloud architecture
 
-The target deployment is a serverless AWS architecture using API Gateway, Lambda and DynamoDB, with IAM least privilege and CloudWatch observability. Amplify Hosting is the proposed frontend hosting option. These services must not be represented as deployed until verified in the AWS account.
+The reported demo deployment uses API Gateway, Lambda and DynamoDB with Cognito and CloudWatch in `ap-south-1`; see the deployment guide for what was reported and what remains unverified. Amplify Hosting remains a separate possible option, not the current serving path.
 
-The current API verifies local HS256 tokens with an environment-provided development secret, or Cognito-compatible RS256 access tokens using configured JWKS. Local tests use synthetic signed tokens and mocked JWKS/RSA keys. Live Cognito, frontend sign-in, production configuration, and deployed CORS have not been verified. See the [API contract](API_CONTRACT_V2.md) and [security threat model](SECURITY_PRIVACY_THREAT_MODEL.md) for endpoint permissions and remaining controls.
+The current API verifies local HS256 tokens with an environment-provided development secret, or Cognito-compatible RS256 access tokens using configured JWKS. Local tests use synthetic signed tokens and mocked JWKS/RSA keys. Live Cognito token validation, browser sign-in, production configuration, deployed CORS, and full operations remain unverified. See the [API contract](API_CONTRACT_V2.md) and [security threat model](SECURITY_PRIVACY_THREAT_MODEL.md) for endpoint permissions and remaining controls.
 
 ## 7. Non-goals and safety boundaries
 

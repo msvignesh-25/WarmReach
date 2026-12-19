@@ -18,7 +18,7 @@ def build_demo():
     secret = secrets.token_hex(32)
     os.environ.pop("AUTH_JWT_JWKS_URL", None)
     os.environ.update(AUTH_JWT_SECRET=secret, AUTH_JWT_ISSUER="warmreach-local",
-                      AUTH_JWT_AUDIENCE="warmreach-demo")
+                      AUTH_JWT_AUDIENCE="warmreach-demo", WARMREACH_LOCAL_DEMO="true")
     os.environ.setdefault("WARMREACH_DB", "warmreach-demo.sqlite3")
     from backend.app.main import app, validate_auth_configuration
     validate_auth_configuration()

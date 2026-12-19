@@ -27,6 +27,9 @@ import {
   type Report,
   type Resource,
   type Row,
+  type Task,
+  type InventoryItem,
+  type ResourcePoint,
 } from "./data";
 import "./style.css";
 
@@ -247,6 +250,7 @@ function Field({ online, signed }: { online: boolean; signed: boolean }) {
           location_text: String(data.get("area")),
           need_category: category,
           items_requested: [category],
+          requested_quantities: { [category]: Number(data.get("requested_quantity")) },
           language: "en",
         },
       });
@@ -305,6 +309,10 @@ function Field({ online, signed }: { online: boolean; signed: boolean }) {
               placeholder="Example: Two blankets for the demo shelter."
             />
           </label>
+          <label>
+            Quantity needed
+            <input name="requested_quantity" type="number" min="1" max="100000" defaultValue="1" required />
+          </label>
           <button className="primary">
             Save report <ArrowRight />
           </button>
@@ -360,29 +368,78 @@ function Field({ online, signed }: { online: boolean; signed: boolean }) {
           )}
         </section>
       </div>
+      <VolunteerTasks signed={signed} online={online} />
     </>
   );
 }
 
+function VolunteerTasks({ signed, online }: { signed: boolean; online: boolean }) {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [notice, setNotice] = useState("");
+  async function refresh() {
+    const result = await api("/tasks");
+    setTasks(result.data.items);
+  }
+  useEffect(() => {
+    if (signed && online) void refresh().catch((e) => setNotice(message(e)));
+  }, [signed, online]);
+  async function change(task: Task, path: string, body: unknown) {
+    try {
+      await api(`/tasks/${task.task_id}/${path}`, "POST", body);
+      setNotice("Assignment updated.");
+      await refresh();
+    } catch (e) {
+      setNotice(message(e));
+    }
+  }
+  if (!signed || !online) return null;
+  return (
+    <section className="card">
+      <h2>Assigned tasks</h2>
+      <p>These updates require a connection.</p>
+      {notice && <p role="status">{notice}</p>}
+      {!tasks.length && <p>No assignments for this volunteer.</p>}
+      {tasks.map((task) => (
+        <article key={task.task_id}>
+          <span className="pill">{label(task.status)} · v{task.version}</span>
+          <p>Request {task.request_id.slice(0, 8)} · collection point {task.collection_point}</p>
+          <p>{task.allocations.map((item) => `${item.quantity} ${categories[item.resource_type]}`).join(", ")}</p>
+          {task.status === "OFFERED" && <div className="chips">
+            <button onClick={() => change(task, "response", { expected_version: task.version, action: "accept" })}>Accept</button>
+            <button onClick={() => change(task, "response", { expected_version: task.version, action: "decline" })}>Decline</button>
+          </div>}
+          {task.status === "ACCEPTED" && <button onClick={() => change(task, "collection", { expected_version: task.version })}>Record collection</button>}
+          {["COLLECTED", "DELIVERY_REJECTED"].includes(task.status) && <button onClick={() => change(task, "delivery", {
+            expected_version: task.version,
+            delivered: (task.collected_resources || []).map((item) => ({ resource_id: item.resource_id, quantity: item.quantity })),
+            volunteer_confirmation: true,
+          })}>Report delivery</button>}
+        </article>
+      ))}
+    </section>
+  );
+}
 function Desk({ signed, online }: { signed: boolean; online: boolean }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [stock, setStock] = useState<Resource[]>([]);
+  const [points, setPoints] = useState<ResourcePoint[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   async function load() {
     setBusy(true);
     setNote("");
     try {
-      const [list, resources] = await Promise.all([
-        api("/assistance-requests"),
-        api("/resources"),
+      const [list, resources, pointList, inventoryList, taskList] = await Promise.all([
+        api("/assistance-requests"), api("/resources"), api("/resource-points"),
+        api("/resource-inventory"), api("/tasks"),
       ]);
-      setReports(
-        list.data.items.sort((a: Report, b: Report) =>
-          b.created_at.localeCompare(a.created_at),
-        ),
-      );
+      setReports(list.data.items.sort((a: Report, b: Report) => b.created_at.localeCompare(a.created_at)));
       setStock(resources.data.items);
+      setPoints(pointList.data.items);
+      setInventory(inventoryList.data.items);
+      setTasks(taskList.data.items);
     } catch (e) {
       setReports([]);
       setNote(message(e));
@@ -390,96 +447,215 @@ function Desk({ signed, online }: { signed: boolean; online: boolean }) {
       setBusy(false);
     }
   }
-  useEffect(() => {
-    if (signed && online) void load();
-  }, [signed, online]);
+  useEffect(() => { if (signed && online) void load(); }, [signed, online]);
   async function update(row: Report, status: string) {
-    setBusy(true);
-    setNote("");
     try {
-      const result = await api(
-        "/assistance-requests/" + row.request_id + "/status",
-        "PATCH",
-        { expected_version: row.version, status },
+      await api(`/assistance-requests/${row.request_id}/status`, "PATCH", { expected_version: row.version, status });
+      setNote("Saved " + label(status));
+      await load();
+    } catch (e) { setNote(message(e)); }
+  }
+  async function createPoint(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    try {
+      await api("/resource-points", "POST", {
+        name: String(values.get("name")), area: String(values.get("area")), provider: String(values.get("provider")),
+      });
+      form.reset(); await load(); setNote("Synthetic resource point saved.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function addInventory(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    try {
+      await api(`/resource-points/${values.get("point_id")}/inventory`, "POST", {
+        resource_type: values.get("resource_type"), available_quantity: Number(values.get("available_quantity")),
+        reason: String(values.get("reason")),
+      });
+      form.reset(); await load(); setNote("Synthetic inventory saved.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function adjustInventory(item: InventoryItem, e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const values = new FormData(e.currentTarget);
+    try {
+      await api(`/resource-inventory/${item.resource_id}`, "PATCH", {
+        expected_version: item.version, quantity_delta: Number(values.get("quantity_delta")),
+        reason: String(values.get("reason")),
+      });
+      await load(); setNote("Inventory updated.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function allocate(row: Report, e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const values = new FormData(e.currentTarget);
+    const resourceIds = values.getAll("resource_id").map(String);
+    const requestCategories = Array.from(new Set(row.items_requested));
+    const authTarget = local
+      ? { volunteer_sub: String(values.get("volunteer_sub")) }
+      : { volunteer_access_token: String(values.get("volunteer_access_token")) };
+    try {
+      await api(`/assistance-requests/${row.request_id}/assignments`, "POST", {
+        expected_version: row.version, ...authTarget,
+        allocations: resourceIds.map((resource_id, index) => ({
+          resource_id, quantity: row.requested_quantities?.[requestCategories[index] as Category] ?? 1,
+        })),
+      });
+      await load(); setNote("Stock reserved and volunteer assigned.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function verify(task: Task, verified: boolean) {
+    try {
+      await api(`/tasks/${task.task_id}/verification`, "POST", {
+        expected_version: task.version, verified,
+        note: verified ? null : "Coordinator requests another delivery check.",
+      });
+      await load(); setNote(verified ? "Delivery verified." : "Delivery returned for another check.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function recover(task: Task) {
+    const reason = window.prompt("Reason for recovering this uncollected assignment:");
+    if (!reason?.trim()) return;
+    try {
+      await api(`/tasks/${task.task_id}/recovery`, "POST", {
+        expected_version: task.version, reason: reason.trim(),
+      });
+      await load(); setNote("Assignment recovered; reserved stock was released.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function reconcile(task: Task) {
+    const reason = window.prompt("Reason for reconciling collected stock:");
+    if (!reason?.trim()) return;
+    const resources = [];
+    for (const allocation of task.allocations) {
+      const returnedText = window.prompt(
+        `How many ${categories[allocation.resource_type]} units were returned? (0–${allocation.quantity})`,
+        String(allocation.quantity),
       );
-      setReports((previous) =>
-        previous.map((item) =>
-          item.request_id === row.request_id ? result.data : item,
-        ),
+      if (returnedText === null) return;
+      const returned_quantity = Number(returnedText);
+      const lostText = window.prompt(
+        `How many ${categories[allocation.resource_type]} units were lost or damaged?`,
+        String(allocation.quantity - returned_quantity),
       );
-      setNote("Saved " + label(status) + " · version " + result.data.version);
-    } catch (e) {
-      setNote(message(e));
-    } finally {
-      setBusy(false);
+      if (lostText === null) return;
+      const lost_quantity = Number(lostText);
+      if (!Number.isInteger(returned_quantity) || !Number.isInteger(lost_quantity)
+          || returned_quantity < 0 || lost_quantity < 0
+          || returned_quantity + lost_quantity !== allocation.quantity) {
+        setNote(`Returned and lost quantities must total ${allocation.quantity} for ${categories[allocation.resource_type]}.`);
+        return;
+      }
+      resources.push({ resource_id: allocation.resource_id, returned_quantity, lost_quantity });
     }
+    try {
+      await api(`/tasks/${task.task_id}/reconciliation`, "POST", {
+        expected_version: task.version, reason: reason.trim(), resources,
+      });
+      await load(); setNote("Collection reconciled; the request is ready for coordinator review.");
+    } catch (e) { setNote(message(e)); }
+  }
+  async function cancel(row: Report) {
+    const reason = window.prompt("Enter a short synthetic cancellation reason:");
+    if (!reason) return;
+    try {
+      await api(`/assistance-requests/${row.request_id}/cancellation`, "POST", {
+        expected_version: row.version, reason,
+      });
+      await load(); setNote("Request cancelled.");
+    } catch (e) { setNote(message(e)); }
   }
   return (
     <>
       <div className="split">
-        <h1>Review desk</h1>
-        <button disabled={busy || !signed || !online} onClick={load}>
-          <RefreshCw />
-          Refresh
-        </button>
+        <h1>Coordination desk</h1>
+        <button disabled={busy || !signed || !online} onClick={load}><RefreshCw />Refresh</button>
       </div>
-      <p>
-        Check each suggestion before follow-up. Demo stock is never reserved
-        automatically.
-      </p>
+      <p>Use synthetic data. Resource reservations are version-checked; only a coordinator can verify reported delivery.</p>
       {note && <p role="status">{note}</p>}
-      {!online || !signed ? (
-        <p>Connect and sign in to review reports.</p>
-      ) : (
-        <>
-          {busy && <p>Working…</p>}
-          {!busy && !reports.length && !note && (
-            <div className="card empty">
-              <CheckCircle2 />
-              No reports yet.
-            </div>
-          )}
-          <div className="grid">
-            {reports.map((r) => {
-              const match = matches(r, stock)[0];
-              return (
-                <article key={r.request_id} className="card">
-                  <span className="pill">
-                    {label(r.status)} · v{r.version}
-                  </span>
-                  <h2>{categories[r.need_category]}</h2>
-                  <small>
-                    <MapPin />
-                    {r.location_text} · {r.request_id.slice(0, 8)}
-                  </small>
-                  <p>{r.description}</p>
-                  <aside>
-                    {match
-                      ? "DEMO DATA · " +
-                        match.display_name +
-                        " · " +
-                        match.available_quantity +
-                        " available in " +
-                        match.service_area
-                      : "No matching demo stock"}
-                  </aside>
-                  <div className="chips">
-                    {transitions[r.status]?.map((next) => (
-                      <button
-                        key={next}
-                        disabled={busy}
-                        onClick={() => update(r, next)}
-                      >
-                        {label(next)}
-                      </button>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </>
-      )}
+      {!online || !signed ? <p>Connect and sign in to coordinate assistance.</p> : <>
+        <section className="card">
+          <h2>Resource points and inventory</h2>
+          <form onSubmit={createPoint}>
+            <label>Point name<input name="name" minLength={2} maxLength={100} required placeholder="Demo north point" /></label>
+            <label>Designated area<input name="area" minLength={2} maxLength={120} required placeholder="DEMO_AREA_01" /></label>
+            <label>Provider<input name="provider" minLength={2} maxLength={100} required placeholder="Synthetic demo provider" /></label>
+            <button disabled={busy}>Register synthetic point</button>
+          </form>
+          <form onSubmit={addInventory}>
+            <label>Resource point<select name="point_id" required defaultValue="">
+              <option value="">Choose point</option>{points.map((point) => <option key={point.point_id} value={point.point_id}>{point.name} · {point.area}</option>)}
+            </select></label>
+            <label>Category<select name="resource_type">{Object.entries(categories).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
+            <label>Available quantity<input name="available_quantity" type="number" min="1" max="100000" defaultValue="1" required /></label>
+            <label>Stock source / entry reason<input name="reason" minLength={3} maxLength={200} required placeholder="Synthetic stock receipt" /></label>
+            <button disabled={busy || !points.length}>Add inventory</button>
+          </form>
+          {!inventory.length && <p>No inventory recorded.</p>}
+          {inventory.map((item) => <article key={item.resource_id}>
+            <h3>{categories[item.resource_type]} · {item.point_name} · DEMO DATA</h3>
+            <p>{item.location} · {item.provider} · {item.available_quantity} available · {item.reserved_quantity} reserved · v{item.version}</p>
+            <form onSubmit={(e) => void adjustInventory(item, e)}>
+                <label>Stock adjustment (+ add, − remove unreserved)<input name="quantity_delta" type="number" min={-item.available_quantity} max="100000" defaultValue="0" required /></label>
+              <label>Reason for adjustment<input name="reason" minLength={3} maxLength={200} required placeholder="Synthetic count correction" /></label>
+              <button disabled={busy}>Apply adjustment</button>
+            </form>
+            <small>{item.consumed_quantity} consumed · reserved stock cannot be removed by this adjustment.</small>
+          </article>)}
+        </section>
+        <h2>Requests</h2>
+        {busy && <p>Working…</p>}
+        {!busy && !reports.length && !note && <div className="card empty"><CheckCircle2 />No reports yet.</div>}
+        <div className="grid">
+          {reports.map((r) => {
+            const match = matches(r, stock)[0];
+            return <article key={r.request_id} className="card">
+              <span className="pill">{label(r.status)} · v{r.version}</span>
+              <h2>{categories[r.need_category]}</h2>
+              <small><MapPin />{r.location_text} · {r.request_id.slice(0, 8)}</small>
+              <p>{r.description}</p>
+              <aside>{match ? `DEMO DATA · ${match.display_name} · ${match.available_quantity} available in ${match.service_area}` : "No static demo suggestion"}</aside>
+              <div className="chips">{transitions[r.status]?.map((next) => <button key={next} disabled={busy} onClick={() => void update(r, next)}>{label(next)}</button>)}</div>
+              {["PENDING_REVIEW", "REVIEWED"].includes(r.status) && <button disabled={busy} onClick={() => void cancel(r)}>Cancel request</button>}
+              {r.status === "REVIEWED" && <form onSubmit={(e) => void allocate(r, e)}>
+                <h3>Reserve stock and assign volunteer</h3>
+              {local ? <label>Volunteer identity (local demo)<input name="volunteer_sub" value="demo-volunteer" readOnly /></label> : <label>Volunteer Cognito access token<input name="volunteer_access_token" type="password" autoComplete="off" required maxLength={8192} /></label>}
+                {Array.from(new Set(r.items_requested)).map((category) => <div key={category}>
+                  {(() => {
+                    const quantity = r.requested_quantities?.[category as Category] ?? 1;
+                    return <label>Stock for {categories[category as Category]}
+                      <select name="resource_id" required defaultValue=""><option value="">Choose stock with {quantity} available</option>
+                        {inventory.filter((item) => item.resource_type === category && item.available_quantity >= quantity).map((item) => <option key={item.resource_id} value={item.resource_id}>{item.point_name} · {item.available_quantity} available</option>)}
+                      </select>
+                    </label>;
+                  })()}
+                  <small>{r.requested_quantities?.[category as Category] ?? 1} requested · same quantity will be allocated</small>
+                </div>)}
+                <small>Allocation must exactly fulfil all requested category quantities, using one collection point; partial fulfilment is unsupported.</small>
+                <button disabled={busy || !inventory.length}>Reserve and assign</button>
+              </form>}
+            </article>;
+          })}
+        </div>
+        <section className="card">
+          <h2>Volunteer tasks</h2>
+          {!tasks.length && <p>No assignments yet.</p>}
+          {tasks.map((task) => <article key={task.task_id}>
+            <span className="pill">{label(task.status)} · v{task.version}</span>
+            <p>Request {task.request_id.slice(0, 8)} · volunteer {task.volunteer_sub}</p>
+            <p>Task allocation: {task.allocations.map((item) => `${item.quantity} ${categories[item.resource_type]}`).join(", ")}. Task status is separate from request status.</p>
+            {task.status === "DELIVERY_REPORTED" && <div className="chips">
+              <button disabled={busy} onClick={() => void verify(task, true)}>Verify delivery</button>
+              <button disabled={busy} onClick={() => void verify(task, false)}>Request re-check</button>
+            </div>}
+            {["OFFERED", "ACCEPTED"].includes(task.status) && <button disabled={busy} onClick={() => void recover(task)}>Recover uncollected assignment</button>}
+            {["COLLECTED", "DELIVERY_REJECTED"].includes(task.status) && <button disabled={busy} onClick={() => void reconcile(task)}>Reconcile returned or lost stock</button>}
+          </article>)}
+        </section>
+      </>}
     </>
   );
 }

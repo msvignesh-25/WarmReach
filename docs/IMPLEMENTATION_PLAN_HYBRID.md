@@ -1,6 +1,6 @@
 # WarmReach — Hybrid Offline-First Implementation Plan
 
-**Status:** Active plan reflecting the implementation merged into `main` through 18 December 2026. Live AWS deployment and production verification remain pending.
+**Status:** Active plan. The fulfilment vertical slice is implemented locally; a demo AWS stack and synthetic checks are reported in the [deployment guide](AWS_DEPLOYMENT_AND_VERIFICATION.md). Peer transfer and production verification remain pending.
 
 ## 1. Objective
 
@@ -35,7 +35,7 @@ FastAPI prototype (current)
 SQLite demo or transient test stores
       |
       v
-DynamoDB adapter (simulated tests)
+DynamoDB adapter (Moto tests; live synthetic persistence checks reported, broader verification pending)
 ```
 
 Target cloud architecture:
@@ -68,7 +68,12 @@ Target cloud architecture:
 - [x] Optimistic concurrency check through `expected_version`.
 - [x] Status transition validation.
 - [x] JWT authentication and volunteer/coordinator role authorisation.
-- [x] Backend authentication, sync, recovery, validation, persistence, and gateway tests are present.
+- [x] Backend authentication, sync, recovery, validation, persistence, gateway, inventory, assignment, collection, delivery and verification tests are present.
+- [x] Coordinator resource-point and inventory APIs with versioned inventory adjustment.
+- [x] Atomic stock reservation and request assignment; declines release reserved stock.
+- [x] Volunteer-scoped task acceptance, collection and delivery reporting.
+- [x] Coordinator delivery verification gates assistance completion and request closure.
+- [x] Explicit cancellation for unassigned requests.
 
 Acceptance evidence:
 - First sync event returns `201`.
@@ -77,7 +82,7 @@ Acceptance evidence:
 - Valid status update increments version.
 - Stale version and invalid transition return `409`.
 - Missing expected version returns `422`.
-- Initial backend suite reported `9 passed`. See INTEGRATION.md for the current suite.
+- Current backend and reliability suite: `78 passed` locally after the fulfilment changes, with one existing Starlette/httpx deprecation warning. See INTEGRATION.md for the recorded test run.
 
 ### Phase 2 — Client offline queue
 - [x] Generate event UUID once per logical report.
@@ -103,17 +108,25 @@ Acceptance evidence:
 - [ ] Verify live gateway throttling and deployed policies.
 
 ### Phase 5 — AWS deployment and observability
-- [ ] Deploy API through API Gateway and Lambda.
-- [ ] Configure least-privilege IAM.
-- [ ] Configure CloudWatch logs/metrics.
-- [ ] Deploy frontend.
+- [x] Deploy API through API Gateway and Lambda (deployment reported; see AWS deployment guide).
+- [x] Configure table-scoped Lambda DynamoDB IAM permissions in the deployed template (live policy review still pending).
+- [x] Configure the seven-day application log group (operational monitoring/alarms review pending).
+- [x] Serve the built PWA through the same API Gateway/Lambda origin (reported deployment).
 - [ ] Integrate frontend sign-in and token lifecycle with live Cognito.
 - [x] Verify offline reload, interrupted delivery, replay, and coordinator review in local browser scenarios.
 - [ ] Verify production environment variables and deployed frontend/backend CORS configuration.
 - [ ] Verify process-restart durability using persistent storage.
 - [ ] Review billing, credits and cleanup before and after testing.
 
-### Phase 6 — Optional AI
+### Phase 6 — Peer store-and-forward (planned; not implemented)
+- [ ] Define a versioned, transport-neutral event envelope with origin event ID, device ID, timestamp, payload hash, message ID, hop/forwarding metadata, and integrity information.
+- [ ] Implement a simulator for duplicate transfer, multi-hop forwarding, interrupted retry, integrity failure, acknowledgements, and eventual cloud sync.
+- [ ] Evaluate a native Android transport on named target devices before making real-device claims. Ordinary browser/PWA support cannot be assumed: Web Bluetooth has limited browser availability, and WebRTC needs an out-of-band or local signaling channel.
+
+### Phase 7 — Explainable priority and duplicate review (planned)
+- [ ] Add transparent configurable rule-based scoring and coordinator-reviewed duplicate indicators. No weights are scientifically validated; humans decide.
+
+### Phase 8 — Optional AI
 Bedrock remains deferred until the core workflow works. If enabled, use it only for assistive extraction or structuring of synthetic report text, validate output, and require human review. Do not use AI to determine emergency severity, diagnose, allocate resources, or dispatch responders.
 
 ## 4. Team ownership

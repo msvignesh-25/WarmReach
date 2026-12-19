@@ -12,6 +12,7 @@ export type Payload = {
   description: string;
   need_category: Category;
   items_requested: string[];
+  requested_quantities?: Partial<Record<Category, number>>;
   location_text: string;
   language: string;
 };
@@ -28,6 +29,37 @@ export type Resource = {
   service_area: string;
   available_quantity: number;
   is_demo_data: boolean;
+};
+export type ResourcePoint = {
+  point_id: string;
+  name: string;
+  area: string;
+  provider: string;
+  version: number;
+  is_demo_data: boolean;
+};
+export type InventoryItem = {
+  resource_id: string;
+  point_id: string;
+  point_name: string;
+  resource_type: Category;
+  available_quantity: number;
+  reserved_quantity: number;
+  consumed_quantity: number;
+  location: string;
+  provider: string;
+  version: number;
+  is_demo_data: boolean;
+};
+export type Task = {
+  task_id: string;
+  request_id: string;
+  volunteer_sub: string;
+  status: string;
+  version: number;
+  allocations: { resource_id: string; resource_type: Category; quantity: number }[];
+  collection_point: string;
+  collected_resources?: { resource_id: string; quantity: number }[];
 };
 export type Row = {
   event_id: string;
@@ -132,9 +164,9 @@ export async function send(row: Row) {
   return data.request_id as string;
 }
 export const transitions: Record<string, string[]> = {
-  PENDING_REVIEW: ["REVIEWED", "CLOSED"],
-  REVIEWED: ["ASSIGNED", "CLOSED"],
-  ASSIGNED: ["ASSISTED", "CLOSED"],
+  PENDING_REVIEW: ["REVIEWED"],
+  REVIEWED: [],
+  ASSIGNED: [],
   ASSISTED: ["CLOSED"],
   CLOSED: [],
 };
