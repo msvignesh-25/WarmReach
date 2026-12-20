@@ -1,6 +1,6 @@
 # WarmReach — Project Direction
 
-**Last updated:** 18 December 2026
+**Last updated:** 20 December 2026
 
 ## 1. Project definition
 
@@ -23,7 +23,7 @@ During severe cold conditions, people may need blankets, warm clothing, food, sh
 7. A coordinator reviews the request and updates its status.
 8. Follow-up actions are recorded and synchronised.
 
-The local implementation includes offline capture and synchronization plus backend resource reservation, volunteer task progression, delivery reporting, and coordinator verification. A demo stack deployment and synthetic AWS checks are reported in the [deployment guide](AWS_DEPLOYMENT_AND_VERIFICATION.md); browser login, deployed offline sync and production readiness remain unverified. Peer-to-peer store-and-forward is not implemented.
+The local implementation includes offline capture and synchronization plus backend resource reservation, volunteer task progression, delivery reporting, coordinator verification, atomic recovery of uncollected assignments (`POST /tasks/{task_id}/recovery`), and reconciliation of returned/lost stock (`POST /tasks/{task_id}/reconciliation`). A demo stack deployment (`warmreach-demo` in `ap-south-1`, `UPDATE_COMPLETE`) and earlier synthetic AWS checks are reported in the [deployment guide](AWS_DEPLOYMENT_AND_VERIFICATION.md); live acceptance testing for the newly deployed recovery and reconciliation workflows, browser login, deployed offline sync, and production readiness remain unverified. Peer-to-peer store-and-forward, offline inventory reservations, self-service volunteer claiming, and partial delivery / mid-route shelter-needs amendments are **not** implemented.
 
 ## 4. Core engineering principles
 

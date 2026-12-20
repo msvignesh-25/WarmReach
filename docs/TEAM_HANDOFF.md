@@ -1,6 +1,6 @@
 # WarmReach — Team Handoff
 
-**Updated:** 18 December 2026 (latest main integration)
+**Updated:** 20 December 2026 (restructured frontend, audited docs, verified local suites)
 
 ## 1. Current project state
 
@@ -67,9 +67,9 @@ The current prototype uses unversioned `/assistance-requests...` paths for reque
 
 ### Fulfilment handoff
 
-The local backend now owns the fulfilment state machine and stock writes. Do not use generic status PATCH calls to skip assignment or verification. New offline reports include an explicit quantity for the selected category; legacy reports without quantities retain the one-unit default. Assignment must exactly meet requested quantities. The coordinator UI displays the requested quantity and reserves that quantity from one selected stock item. It requires a verified volunteer token outside the loopback demo; the demo allows only its fixed synthetic volunteer subject. Inventory adjustments are signed deltas with reasons and cannot remove reserved stock. Peer-to-peer exchange is not implemented; define and test the protocol/simulator before selecting a target-device transport.
+The local backend owns the fulfilment state machine, stock writes, atomic recovery (`POST /tasks/{task_id}/recovery`), and reconciliation (`POST /tasks/{task_id}/reconciliation`). Do not use generic status PATCH calls to skip assignment or verification. New offline reports include an explicit quantity for the selected category; legacy reports without quantities retain the one-unit default. Assignment must exactly meet requested quantities. The coordinator UI (`frontend/src/pages/CoordinatorPage.tsx`) displays the requested quantity, reserves that quantity from one selected stock item, and provides inline forms for recovery and reconciliation. It requires a verified volunteer token outside the loopback demo; the demo allows only its fixed synthetic volunteer subject. Inventory adjustments are signed deltas with reasons and cannot remove reserved stock. Peer-to-peer exchange is not implemented.
 
-Core new routes are listed in the [API contract](API_CONTRACT_V2.md). The earlier local result of 78 Python passes and the frontend build predate these review corrections; rerun them before treating the corrected workflow as verified. The updated browser scenarios also need a run: Chromium is installed, but the repository virtual environment currently points to an unavailable Python executable. No AWS deployment or infrastructure change was performed for these corrections.
+Core fulfilment, recovery, and reconciliation routes are listed in the [API contract](API_CONTRACT_V2.md). On 20 December 2026, all **117 Python tests**, the **TypeScript + Vite production build**, and all **4 Chrome E2E scenarios** passed locally. No AWS deployment or infrastructure change was performed during this polish pass.
 ## 4. Integration handoff
 
 - Member 1 — Review SAM permissions, identity provider, budget and live persistence.
@@ -80,7 +80,7 @@ Core new routes are listed in the [API contract](API_CONTRACT_V2.md). The earlie
 ## 5. Verification
 
 See [reproduction steps](../README.md) and [recorded results](member3-results.txt).
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack checks; browser authentication, deployed offline sync, and production checks remain pending. See [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md). [Current output](verification-6bfac5f.txt).
+On 20 December 2026, the restructured branch passed **117 Python tests** (1 Starlette `TestClient` deprecation warning), the **TypeScript + Vite production build**, and **4 Chrome E2E scenarios** locally. Live AWS acceptance testing for recovery and reconciliation against `warmreach-demo` (`ap-south-1`, `UPDATE_COMPLETE`) remains pending. See [AWS deployment and verification](AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 ## 6. Git collaboration
 

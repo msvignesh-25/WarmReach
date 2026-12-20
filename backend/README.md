@@ -44,7 +44,13 @@ The `/v1/assistance-requests...` routes shown as a future target in some contrac
 
 The coordinator can create/list synthetic resource points (`POST/GET /resource-points`), add stock (`POST /resource-points/{point_id}/inventory`), list/adjust inventory (`GET /resource-inventory`, `PATCH /resource-inventory/{resource_id}`), and allocate stock using a verified volunteer access token (`POST /assistance-requests/{request_id}/assignments`). Inventory updates and assignment reservations require optimistic versions; reservation and task/request writes are atomic in SQLite and DynamoDB adapters. DynamoDB list operations scan the small prototype table.
 
-`GET /tasks` returns all tasks to a coordinator and only tasks for the verified JWT subject to a volunteer. An assigned volunteer can `POST /tasks/{task_id}/response` with `{ "expected_version": 1, "action": "accept" }` or `"decline"`; declining releases reserved stock. After acceptance, the volunteer records collection, then delivery with delivered resource IDs/quantities and `volunteer_confirmation: true`. A coordinator verifies or rejects the report at `/tasks/{task_id}/verification`. Verification advances the request to `ASSISTED`; only that verified state can be closed through the existing status endpoint. Unassigned requests can be explicitly cancelled at `/assistance-requests/{request_id}/cancellation`.
+`GET /tasks` returns all tasks to a coordinator and only tasks for the verified JWT subject to a volunteer. An assigned volunteer can `POST /tasks/{task_id}/response` with `{ "expected_version": 1, "action": "accept" }` or `"decline"`; declining releases reserved stock and returns the request to `REVIEWED`. After acceptance, the volunteer records collection (`POST /tasks/{task_id}/collection`), then delivery (`POST /tasks/{task_id}/delivery`) with delivered resource IDs/quantities and `volunteer_confirmation: true`. A coordinator verifies or rejects the report at `POST /tasks/{task_id}/verification`. Verification advances the request to `ASSISTED`; only that verified state can be closed through the status PATCH endpoint.
+
+Two additional coordinator-only atomic workflows handle exceptions:
+- `POST /tasks/{task_id}/recovery` (`expected_version`, non-blank `reason`): recovers an uncollected `OFFERED` or `ACCEPTED` assignment to `RECOVERED`, atomically releases reserved stock back to `available_quantity`, returns the request to `REVIEWED` (`assignment_id: null`, `last_recovered_task_id`), and writes task, request, and inventory audit records.
+- `POST /tasks/{task_id}/reconciliation` (`expected_version`, non-blank `reason`, `resources` with `resource_id`, `returned_quantity`, `lost_quantity`): reconciles a `COLLECTED` or `DELIVERY_REJECTED` task to `RECONCILED`. Every collected resource must appear once with `returned_quantity + lost_quantity == collected` and `> 0`. Returned units move from `consumed_quantity` back to `available_quantity`, lost units remain in `consumed_quantity` and are audited as `lost_quantity`, and the request returns to `REVIEWED` (`assignment_id: null`, `last_reconciled_task_id`, `delivery_verified: false`).
+
+Unassigned `PENDING_REVIEW` or `REVIEWED` requests can be explicitly cancelled at `POST /assistance-requests/{request_id}/cancellation`.
 
 All points, stock, tasks and reports in the UI are synthetic. New request payloads may include `requested_quantities`, a category-to-positive-integer map whose keys must exactly match `items_requested`. For backward compatibility, older clients omitting the map mean one unit per requested category. Assignment must match every requested quantity exactly; partial fulfilment is rejected. Inventory `available_quantity` means unreserved stock; signed adjustments require a reason and cannot remove reserved or consumed stock. Reservation, release and collection move balances among available, reserved and consumed. These changes are append-only audited.
 
@@ -83,15 +89,15 @@ A status update body must include the version the client last read:
 
 If the stored version differs from `expected_version`, the API returns `409 Conflict`. A valid status change increments the version. Repeating the current status does not increment it.
 
-Allowed transitions:
+Allowed generic `PATCH /assistance-requests/{request_id}/status` transitions:
 
 ```text
-PENDING_REVIEW -> REVIEWED | CLOSED
-REVIEWED       -> ASSIGNED | CLOSED
-ASSIGNED       -> ASSISTED | CLOSED
-ASSISTED       -> CLOSED
+PENDING_REVIEW -> REVIEWED
+ASSISTED       -> CLOSED   (requires delivery_verified == true)
 CLOSED         -> no further transition
 ```
+
+`REVIEWED -> ASSIGNED` is owned by `POST /assistance-requests/{request_id}/assignments`. `ASSIGNED -> ASSISTED` is owned by `POST /tasks/{task_id}/verification`. Declining an offer, recovering an uncollected task, or reconciling a collected/rejected-delivery task atomically returns `ASSIGNED -> REVIEWED`. Unassigned `PENDING_REVIEW` or `REVIEWED` requests can be cancelled via `POST /assistance-requests/{request_id}/cancellation` (`status: CLOSED`, `closure_type: CANCELLED`).
 
 SQLite and DynamoDB storage modes use transactional conditional writes for status versioning; the in-memory fallback is process-local. DynamoDB behaviour has been simulated locally with Moto, not verified against a live AWS table.
 
@@ -112,7 +118,7 @@ Run `python -m pytest -q --runxfail backend/tests tests/reliability` from the
 repository root. See [cloud rehearsal](../infrastructure/README.md) for
 remaining deployment, access and cost checks.
 
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack checks; browser authentication, deployed offline sync, and production checks remain unverified. See the [AWS deployment and verification guide](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). [Current output](../docs/verification-6bfac5f.txt).
+On 20 December 2026, the local suite passed **117 Python tests** (1 Starlette `TestClient` deprecation warning) and four Chrome E2E scenarios against disposable SQLite storage. The AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` is deployed at `UPDATE_COMPLETE`; live acceptance testing for the newly deployed recovery and reconciliation workflows remains pending. See the [AWS deployment and verification guide](../docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 `WARMREACH_DB` selects SQLite;
 `WARMREACH_TABLE` selects DynamoDB; leave both unset for volatile in-memory

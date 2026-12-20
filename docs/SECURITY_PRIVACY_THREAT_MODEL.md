@@ -1,6 +1,6 @@
 # WarmReach — Security, Privacy and Threat Model
 
-**Status:** Working threat model for the local prototype and planned deployment. The backend authentication/RBAC controls are implemented and covered by local tests; no production security audit or live AWS verification has been completed.
+**Status:** Working threat model aligned with the current implementation (`backend/app/main.py`, `backend/app/storage.py`, `infrastructure/template.yaml`). Authentication/RBAC, atomic fulfilment, recovery, and reconciliation controls are verified locally (117 Python tests, 4 Chrome E2E scenarios). No production security audit has been completed, and live AWS acceptance tests for recovery/reconciliation remain pending.
 
 ## 1. Assets
 
@@ -119,7 +119,7 @@ Bedrock is optional and deferred. If introduced, it may assist with structured e
 
 ## 11. Fulfilment controls and limitations
 
-The current backend keeps points, inventory, tasks, requests, and audits in the existing single-table keyspace. Inventory reservation and request/task advancement use a single conditional transaction; the transaction also prevents two coordinators from reserving the same observed stock version. Declines release reservations; collection consumes reserved stock; only a coordinator verification can set the request to `ASSISTED`, and only verified requests may close. Pending/reviewed requests have an explicit cancellation endpoint.
+The current backend keeps points, inventory, tasks, requests, and audits in the existing single-table keyspace. Inventory reservation, request/task advancement, recovery of uncollected assignments (`POST /tasks/{task_id}/recovery`), and reconciliation of returned/lost stock (`POST /tasks/{task_id}/reconciliation`) each execute in a single conditional transaction; competing coordinators cannot oversell the same observed stock version. Declines and recoveries release reserved stock back to available; collection consumes reserved stock; reconciliation restores returned stock from consumed to available and records lost stock in the append-only audit log. Only coordinator verification can set the request to `ASSISTED`, and only verified requests may close. Pending/reviewed requests have an explicit cancellation endpoint.
 
 Local tests exercise SQLite and DynamoDB through Moto, including concurrent competing reservations. This does not prove live AWS race behavior. New requests carry explicit per-category quantities and allocation must exactly match them; legacy requests without the field retain the one-unit-per-category default. The loopback demo permits only the fixed `demo-volunteer` identity. Other verifier modes require a signed volunteer access token, validate it through the configured JWT verifier, and take the subject and role from verified claims; a body-supplied subject is ignored. This proves the token's signed claims but does not query Cognito's administrative directory or detect revocation before token expiry. Delivery verification remains a coordinator attestation, with no independent recipient confirmation. All current records are synthetic.
 

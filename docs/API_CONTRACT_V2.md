@@ -1,6 +1,6 @@
 # WarmReach API Contract — Offline Synchronisation
 
-**Status:** Partially implemented in the local FastAPI prototype. JWT authentication and role checks are implemented locally; live Cognito, frontend sign-in, and production deployment remain unverified. This document distinguishes current behaviour from planned production behaviour. Coordinate changes with frontend and data owners before changing shared fields.
+**Status:** Verified against `backend/app/main.py` and `backend/app/storage.py` (117 passing Python tests locally). AWS deployment `warmreach-demo` (`ap-south-1`) is reported at `UPDATE_COMPLETE`; dedicated live AWS acceptance testing for recovery and reconciliation remains pending. Coordinate changes with frontend and data owners before changing shared fields.
 
 ## 1. Event model
 
@@ -196,6 +196,8 @@ The fulfilment endpoints below are implemented in the current backend. They pres
 | POST | `/tasks/{task_id}/collection` | Assigned Volunteer | Record collection after accepting. |
 | POST | `/tasks/{task_id}/delivery` | Assigned Volunteer | Report delivery and confirm it, after collection. |
 | POST | `/tasks/{task_id}/verification` | Coordinator | Verify or return a reported delivery for another check. |
+| POST | `/tasks/{task_id}/recovery` | Coordinator | Atomically recover an uncollected `OFFERED` or `ACCEPTED` assignment to `RECOVERED`, release reserved stock to `available_quantity`, return request to `REVIEWED` (`last_recovered_task_id`), and write audit records. |
+| POST | `/tasks/{task_id}/reconciliation` | Coordinator | Atomically reconcile a `COLLECTED` or `DELIVERY_REJECTED` task to `RECONCILED` with per-resource `returned_quantity` and `lost_quantity` summing to collected quantity, restore returned stock from `consumed_quantity` to `available_quantity`, return request to `REVIEWED` (`last_reconciled_task_id`, `delivery_verified=false`), and write audit records. |
 | POST | `/assistance-requests/{request_id}/cancellation` | Coordinator | Explicitly cancel an unassigned request with a reason and version. |
 
 Example coordinator allocation (token value is supplied at runtime, is verified and is never persisted):
@@ -219,9 +221,11 @@ A task records request ID, assigned volunteer subject, assignment time, status/v
 ```text
 Request: PENDING_REVIEW -> REVIEWED -> ASSIGNED -> ASSISTED -> CLOSED
 Task:    OFFERED -> ACCEPTED -> COLLECTED -> DELIVERY_REPORTED -> VERIFIED
-                         \-> DECLINED (reservation released)
-Delivery: DELIVERY_REPORTED -> DELIVERY_REJECTED -> DELIVERY_REPORTED
-Cancellation: PENDING_REVIEW or REVIEWED -> CLOSED (closure_type=CANCELLED)
+                         \-> DECLINED (reservation released; request -> REVIEWED)
+Recovery:     OFFERED | ACCEPTED -> RECOVERED (reservation released; request -> REVIEWED)
+Delivery:     DELIVERY_REPORTED -> DELIVERY_REJECTED -> DELIVERY_REPORTED
+Reconcile:    COLLECTED | DELIVERY_REJECTED -> RECONCILED (returned->available, lost stays consumed; request -> REVIEWED)
+Cancellation: PENDING_REVIEW | REVIEWED -> CLOSED (closure_type=CANCELLED)
 ```
 
 Invalid state/version, insufficient stock, mismatched delivered quantities, or conflicting writes return `409`; malformed input returns `422`; a missing record returns `404`; missing/invalid credentials return `401`; an authenticated role or volunteer subject without permission returns `403`. Delivery verification is a coordinator attestation to the synthetic report, not independent proof of real-world receipt.

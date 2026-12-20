@@ -4,7 +4,9 @@
 
 WarmReach is a volunteer-assisted, offline-first coordination prototype for cold-wave assistance. A field volunteer records an assistance report on behalf of someone who may not have a phone or reliable connectivity. The report can be retained on the volunteer's device and synchronised when connectivity returns. Coordinators review requests and track follow-up.
 
-The engineering focus is reliable offline-to-cloud synchronisation, network resilience, and secure backend coordination.
+The engineering focus is reliable resource allocation and coordination — especially preventing inventory oversubscription when multiple coordinators allocate the same stock concurrently — plus offline-first field reporting, network resilience, and role-based backend authorization.
+
+> **Scope note:** Offline field reports are stored locally in IndexedDB and synchronized when connectivity returns. WarmReach does **not** implement volunteer-to-volunteer peer-to-peer networking or offline inventory reservations, and it uses coordinator-driven volunteer assignment (not self-service volunteer claiming). Partial fulfilment is rejected; mid-route shelter-needs amendments are not implemented.
 
 [Watch the 50-second captioned walkthrough](docs/WarmReach-demo.mp4)
 
@@ -39,7 +41,9 @@ npx playwright install chromium
 npm test
 ```
 
-On 19 December 2026, revision 6bfac5f passed 74 Python tests and four Chrome scenarios locally. One Starlette TestClient deprecation warning remains. [GitHub Actions](https://github.com/msvignesh-25/WarmReach/actions/runs/50336012245) also passed. A supplied report records live demo-stack and synthetic API checks. Browser authentication, deployed offline sync, and production hardening remain unverified; see the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
+On 20 December 2026, the test suite on the restructured branch passed **117 Python tests** (1 Starlette `TestClient` deprecation warning) and **four Chrome E2E scenarios** locally against disposable SQLite storage. TypeScript checking and the Vite production build pass.
+
+The AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` was previously reported at `UPDATE_COMPLETE` with API health returning healthy, frontend root returning HTTP 200, and unauthenticated protected routes returning HTTP 401. Earlier live checks verified Cognito auth, RBAC, request creation/listing/status updates, DynamoDB persistence, and offline sync against the previous deployment. Dedicated live AWS acceptance testing for the newly deployed recovery and reconciliation workflows remains pending; see the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 See the [test output](docs/verification-6bfac5f.txt). The browser runner uses port 8766 and disposable storage. Set CHROME_BIN to use an installed Chrome executable.
 
@@ -58,10 +62,7 @@ See the [test output](docs/verification-6bfac5f.txt). The browser runner uses po
 
 ## Architecture
 
-React, TypeScript and Vite build the field and coordinator views. An IndexedDB
-outbox stores reports before upload. A service worker caches the app shell.
-FastAPI verifies access and applies changes atomically through SQLite in the
-demo or DynamoDB in the cloud adapter. DynamoDB was simulated locally with Moto, and a supplied report records live API Gateway, Cognito, and synthetic persistence checks. Browser login, deployed offline sync, operational monitoring review, and production hardening remain unverified. See the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md). [Backend setup](backend/README.md)
+React, TypeScript, and Vite build the modular field and coordinator views (`frontend/src/pages/`, `frontend/src/components/`, `frontend/src/services/`, `frontend/src/types/`). An IndexedDB outbox stores reports before upload, and a service worker caches only the built app shell. FastAPI verifies access and applies changes atomically through SQLite in the local demo or DynamoDB (`TransactWriteItems` / consistent reads) in the cloud adapter. DynamoDB behavior is tested locally with Moto; live AWS smoke tests for the previous deployment are recorded in the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md), while live recovery and reconciliation acceptance tests remain pending. [Backend setup](backend/README.md)
 
 For direct API use, configure `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE`, and
 exactly one of `AUTH_JWT_SECRET` (local HS256) or `AUTH_JWT_JWKS_URL` (Cognito
@@ -115,10 +116,12 @@ The contract document distinguishes implemented prototype routes from planned ve
 | POST | `/tasks/{task_id}/response` | Assigned volunteer; accept/decline |
 | POST | `/tasks/{task_id}/collection` | Assigned volunteer |
 | POST | `/tasks/{task_id}/delivery` | Assigned volunteer |
-| POST | `/tasks/{task_id}/verification` | Coordinator |
-| POST | `/assistance-requests/{request_id}/cancellation` | Coordinator; unassigned requests only |
+| POST | `/tasks/{task_id}/verification` | Coordinator; verifies delivery (`ASSISTED`) or returns (`DELIVERY_REJECTED`) |
+| POST | `/tasks/{task_id}/recovery` | Coordinator; recovers uncollected `OFFERED`/`ACCEPTED` task, releases reserved stock, returns request to `REVIEWED` |
+| POST | `/tasks/{task_id}/reconciliation` | Coordinator; reconciles `COLLECTED`/`DELIVERY_REJECTED` task with `returned_quantity` + `lost_quantity`, returns request to `REVIEWED` |
+| POST | `/assistance-requests/{request_id}/cancellation` | Coordinator; unassigned `PENDING_REVIEW`/`REVIEWED` requests only |
 
-A verified delivery advances a request to `ASSISTED`; only then may the coordinator close it. Declining an offer releases its reservation. New requests carry explicit per-category quantities; legacy clients that omit them remain compatible and default to one per category. Assignments must meet the exact requested quantities, so partial fulfilment is rejected. Local demo assignments accept only the fixed `demo-volunteer` subject; outside that launcher the coordinator must provide the target volunteer's signed access token, whose verified subject and volunteer role are used by the backend. See the detailed [API contract](docs/API_CONTRACT_V2.md). All inventory and request data used here are synthetic.
+A verified delivery advances a request to `ASSISTED`; only then may the coordinator close it via `PATCH /assistance-requests/{request_id}/status`. Declining an offer or recovering an uncollected assignment atomically releases its reserved stock back to available inventory and returns the request to `REVIEWED`. Reconciling a collected or rejected-delivery task requires accounting for every collected resource (`returned_quantity + lost_quantity == collected`), restores returned units from `consumed_quantity` to `available_quantity`, records lost units in the audit log, and returns the request to `REVIEWED`. New requests carry explicit per-category quantities; legacy clients that omit them remain compatible and default to one per category. Assignments must meet the exact requested quantities, so partial fulfilment is rejected. Local demo assignments accept only the fixed `demo-volunteer` subject; outside that launcher the coordinator must provide the target volunteer's signed access token, whose verified subject and volunteer role are used by the backend. See the detailed [API contract](docs/API_CONTRACT_V2.md). All inventory and request data used here are synthetic.
 ## Team ownership
 
 | Member | Primary ownership |
