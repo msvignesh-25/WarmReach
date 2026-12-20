@@ -189,18 +189,24 @@ Remove-Item -LiteralPath $keyPath
 
 `Item.body.S` contains the report JSON; `Item.revision.N` is the stored DynamoDB revision. A new report is expected at PENDING_REVIEW/version 1/revision 1; after successful review it should be REVIEWED/version 2/revision 2. Use the fresh request ID, not the historical ID above.
 
-## Remaining live acceptance tests (current release)
+## Live acceptance tests (current release — verified 20 December 2026)
 
-Earlier authenticated Cognito and offline-sync checks ran against the previous deployment. The newly deployed recovery and reconciliation workflows still require live AWS acceptance testing against `warmreach-demo`:
+On **20 December 2026**, **31/31 live acceptance checks passed** against the deployed `warmreach-demo` stack (`ap-south-1`, `UPDATE_COMPLETE`, `https://1p0jmopdw3.execute-api.ap-south-1.amazonaws.com`) using two temporary synthetic Cognito users created in `ap-south-1_11aQpK4we` and automatically deleted after the run (existing demo users were untouched; synthetic test run tag `48965f60`):
 
-1. Verify volunteer and coordinator authentication against the current deployment.
-2. Verify role-based access restrictions (`401` anonymous, `403` volunteer on coordinator routes).
-3. Test concurrent allocation against the live backend and verify inventory cannot be oversubscribed.
-4. Test `POST /tasks/{task_id}/recovery` and verify reserved inventory is released to `available_quantity`.
-5. Test `POST /tasks/{task_id}/reconciliation` with returned and lost quantities.
-6. Verify invalid and stale (`expected_version`) operations return `409` without corrupting records.
-7. Verify audit records and DynamoDB consistency.
-8. Re-test offline synchronization against the current deployed release.
+1. **Unauthenticated rejections (`401`):** `GET /assistance-requests`, `POST /v1/sync/events`, `POST /tasks/nonexistent/recovery`, `POST /tasks/nonexistent/reconciliation`.
+2. **Cognito SRP auth:** Access tokens issued for both `volunteer` and `coordinator` roles.
+3. **RBAC enforcement (`403`):** Volunteer blocked from list requests, resource points, recovery, and reconciliation.
+4. **Offline-style sync & idempotency:** New event → `201 ACCEPTED`; identical replay → `200 ALREADY_PROCESSED`; altered payload with same `event_id` → `409`.
+5. **Concurrent allocation (no oversubscription):** Two simultaneous reservations for 2 blankets (2 available) → **`[201, 409]`**; DynamoDB consistent read confirmed `available=0, reserved=2, consumed=0, version=2`.
+6. **Recovery (`POST /tasks/{task_id}/recovery`):** Stale version → `409`; valid recovery → `200 RECOVERED`; DynamoDB consistent read confirmed `available=2, reserved=0`, request returned to `REVIEWED`.
+7. **Reconciliation (`POST /tasks/{task_id}/reconciliation`):** Reassigned → accepted → collected → mismatched qty rejected (`409`) → valid reconciliation (`1 returned, 1 lost`) → `200 RECONCILED`; DynamoDB consistent read confirmed `available=1, reserved=0, consumed=1, version=6`, request returned to `REVIEWED` (`delivery_verified=false`).
+8. **Audit trail consistency:**
+   - Inventory audits: `STOCK_ADDED`, `STOCK_RESERVED` (×2), `RESERVATION_RELEASED`, `STOCK_COLLECTED`, `STOCK_RECONCILED`.
+   - Request audits: `REVIEWED`, `ASSIGNED` (×2), `ASSIGNMENT_RECOVERED`, `DELIVERY_RECONCILED`.
+
+Synthetic IDs retained for inspection: point `ffbed704-b11e-4423-b848-6fd0221ae2c8`, resource `356e3979-f5cc-4a57-b693-af258ee5b78f`, winner request `0ec19861-7971-46c5-88da-9bb26ea3dede`, loser request `c4985ba5-a66f-46b0-a227-853cf8edf663`, task1 (recovered) `fe52c982-0120-4b06-813e-0ff01dc7518f`, task2 (reconciled) `ea0a207e-3c03-424d-bbde-35b9826b635f`.
+
+Browser-based Cognito sign-in/token lifecycle and full offline PWA reload on the live origin remain manual browser checks before recording the final demo.
 
 ## Limitations, costs, and cleanup
 
