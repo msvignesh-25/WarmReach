@@ -1,0 +1,101 @@
+﻿1
+00:00:00,000 --> 00:00:10,000
+During severe cold waves, community volunteers are often the first
+to identify people who need blankets, warm clothing, food, or shelter.
+
+2
+00:00:10,000 --> 00:00:20,435
+But coordination breaks down fast: volunteers and coordinators work
+across disconnected tools, and inventory counts go stale quickly.
+
+3
+00:00:20,435 --> 00:00:26,522
+Two coordinators can accidentally promise the same stock at once,
+while field connectivity drops right when reports need to be sent.
+
+4
+00:00:26,522 --> 00:00:30,522
+WarmReach is built to solve reliable resource allocation
+and resilient offline-first field reporting.
+
+5
+00:00:30,530 --> 00:00:40,435
+WarmReach pairs a volunteer-assisted React progressive web app
+with a serverless AWS backend in Mumbai (ap-south-1).
+
+6
+00:00:40,435 --> 00:00:50,000
+Volunteers capture assistance reports even when offline. Each report is
+saved locally in IndexedDB with a stable event ID and synced later.
+
+7
+00:00:50,000 --> 00:00:57,391
+Requests flow through API Gateway to a Python FastAPI backend on AWS Lambda,
+secured by Amazon Cognito role-based access control.
+
+8
+00:00:57,391 --> 00:01:04,783
+Every inventory reservation, recovery, reconciliation, and status change runs
+as an atomic conditional transaction in DynamoDB â€” preventing oversubscription.
+
+9
+00:01:04,861 --> 00:01:13,913
+Here is the live WarmReach application running with synthetic demo data.
+First, the coordinator registers North Community Shelter Point
+
+10
+00:01:13,913 --> 00:01:20,000
+and adds four blankets â€” showing four available and zero reserved.
+
+11
+00:01:20,000 --> 00:01:29,130
+Next, the volunteer switches to offline mode, submits a report for
+two blankets, and reloads the page.
+
+12
+00:01:29,130 --> 00:01:36,522
+The report stays safely queued in IndexedDB as PENDING_SYNC.
+Once connectivity returns, it syncs automatically with the same event ID.
+
+13
+00:01:36,522 --> 00:01:46,087
+Back on the coordination desk, the coordinator reviews the request,
+reserves two blankets, and assigns the volunteer.
+
+14
+00:01:46,087 --> 00:01:53,478
+Available stock drops immediately to two available and two reserved.
+The volunteer accepts the assignment, records collection, and reports delivery.
+
+15
+00:01:53,478 --> 00:01:59,130
+The coordinator verifies delivery and closes the request at version five.
+
+16
+00:01:59,130 --> 00:02:05,435
+Finally, for exception handling, a second request is assigned and recovered
+inline â€” releasing the reserved stock back to available and reviewed.
+
+17
+00:02:05,470 --> 00:02:14,783
+Behind the interface, WarmReach is backed by automated verification:
+117 Python tests, 4 Chrome E2E scenarios, and both CI runs passed cleanly.
+
+18
+00:02:14,783 --> 00:02:25,217
+Against the live AWS deployment in ap-south-1, all 31 acceptance checks passed â€”
+confirming anonymous 401 rejections, volunteer 403 RBAC, and idempotent sync replay.
+
+19
+00:02:25,217 --> 00:02:33,478
+A concurrent allocation race returned one 201 and one 409 with zero oversubscription,
+alongside recovery, reconciliation, and full DynamoDB audit trails.
+
+20
+00:02:33,478 --> 00:02:39,304
+Every mutation is version-checked and traceable in consistent reads.
+
+21
+00:02:39,357 --> 00:02:49,750
+WarmReach brings reliable resource coordination, controlled atomic allocation,
+full traceability, and resilient field reporting to cold-wave outreach. Thank you.

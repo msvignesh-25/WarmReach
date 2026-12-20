@@ -8,7 +8,7 @@ The engineering focus is reliable resource allocation and coordination — espec
 
 > **Scope note:** Offline field reports are stored locally in IndexedDB and synchronized when connectivity returns. WarmReach does **not** implement volunteer-to-volunteer peer-to-peer networking or offline inventory reservations, and it uses coordinator-driven volunteer assignment (not self-service volunteer claiming). Partial fulfilment is rejected; mid-route shelter-needs amendments are not implemented.
 
-[Watch the 50-second captioned walkthrough](docs/WarmReach-demo.mp4)
+[Watch the final 2m 50s demo video (1080p with English CC)](docs/WarmReach-final-demo.mp4) · [Subtitles (.srt)](docs/WarmReach-final-demo.srt) · [Narration script](docs/WarmReach-final-demo-script.md) · [Earlier 50-second walkthrough](docs/WarmReach-demo.mp4)
 
 ## Run the integrated demo
 
@@ -43,7 +43,7 @@ npm test
 
 On 20 December 2026, the test suite passed **117 Python tests** (1 Starlette `TestClient` deprecation warning), **four Chrome E2E scenarios** locally against disposable SQLite storage, and **GitHub Actions CI (`local-demo`)**. TypeScript checking and the Vite production build pass.
 
-The live AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` is verified at **`UPDATE_COMPLETE`**, and **31/31 live acceptance checks passed on 20 December 2026** (anonymous `401`, Cognito SRP auth, volunteer `403` RBAC, idempotent sync `201`/`200`/`409`, concurrent allocation race `[201, 409]`, recovery, reconciliation, DynamoDB consistent reads, and full audit trails). See the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
+The live AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` is verified at **`UPDATE_COMPLETE`**, with the restructured frontend redeployed on **20 December 2026** (`warmreach-demo-Backend-mCMhvVgcZa9y`, published version `1`, serving `index-C_oJRsmr.js` and `index-BOQIA4Yc.css` from `main` `5ae6fa3`). **31/31 live acceptance checks passed on 20 December 2026** (anonymous `401`, Cognito SRP auth, volunteer `403` RBAC, idempotent sync `201`/`200`/`409`, concurrent allocation race `[201, 409]`, recovery, reconciliation, DynamoDB consistent reads, and full audit trails). See the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 See the [test output](docs/verification-6bfac5f.txt). The browser runner uses port 8766 and disposable storage. Set CHROME_BIN to use an installed Chrome executable.
 
