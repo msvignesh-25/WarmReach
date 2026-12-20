@@ -41,9 +41,9 @@ npx playwright install chromium
 npm test
 ```
 
-On 20 December 2026, the test suite on the restructured branch passed **117 Python tests** (1 Starlette `TestClient` deprecation warning) and **four Chrome E2E scenarios** locally against disposable SQLite storage. TypeScript checking and the Vite production build pass.
+On 20 December 2026, the test suite passed **117 Python tests** (1 Starlette `TestClient` deprecation warning), **four Chrome E2E scenarios** locally against disposable SQLite storage, and **GitHub Actions CI (`local-demo`)**. TypeScript checking and the Vite production build pass.
 
-The AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` was previously reported at `UPDATE_COMPLETE` with API health returning healthy, frontend root returning HTTP 200, and unauthenticated protected routes returning HTTP 401. Earlier live checks verified Cognito auth, RBAC, request creation/listing/status updates, DynamoDB persistence, and offline sync against the previous deployment. Dedicated live AWS acceptance testing for the newly deployed recovery and reconciliation workflows remains pending; see the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
+The live AWS Mumbai (`ap-south-1`) demo stack `warmreach-demo` is verified at **`UPDATE_COMPLETE`**, and **31/31 live acceptance checks passed on 20 December 2026** (anonymous `401`, Cognito SRP auth, volunteer `403` RBAC, idempotent sync `201`/`200`/`409`, concurrent allocation race `[201, 409]`, recovery, reconciliation, DynamoDB consistent reads, and full audit trails). See the [AWS deployment and verification guide](docs/AWS_DEPLOYMENT_AND_VERIFICATION.md).
 
 See the [test output](docs/verification-6bfac5f.txt). The browser runner uses port 8766 and disposable storage. Set CHROME_BIN to use an installed Chrome executable.
 
