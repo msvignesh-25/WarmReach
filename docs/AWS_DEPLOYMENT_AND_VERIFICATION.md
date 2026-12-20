@@ -206,7 +206,9 @@ On **20 December 2026**, **31/31 live acceptance checks passed** against the dep
 
 Synthetic IDs retained for inspection: point `ffbed704-b11e-4423-b848-6fd0221ae2c8`, resource `356e3979-f5cc-4a57-b693-af258ee5b78f`, winner request `0ec19861-7971-46c5-88da-9bb26ea3dede`, loser request `c4985ba5-a66f-46b0-a227-853cf8edf663`, task1 (recovered) `fe52c982-0120-4b06-813e-0ff01dc7518f`, task2 (reconciled) `ea0a207e-3c03-424d-bbde-35b9826b635f`.
 
-Browser-based Cognito sign-in/token lifecycle and full offline PWA reload on the live origin remain manual browser checks before recording the final demo.
+On **20 December 2026**, the restructured frontend from `main` (`5ae6fa3`) was packaged into `warmreach-demo-5ae6fa3.zip` (`29,503,232 bytes`), uploaded to S3, and deployed in place to Lambda `warmreach-demo-Backend-mCMhvVgcZa9y` (published version **`1`**, updated `2026-12-20T13:32:24Z`). Live post-deploy checks confirmed `GET /` HTTP `200` serving `index-C_oJRsmr.js` and `index-BOQIA4Yc.css`, `GET /api/health` returning `{"status":"healthy","application":"WarmReach API"}`, and `GET /api/assistance-requests` without auth returning `401`. Cognito User Pool, DynamoDB table, API Gateway, and CloudWatch Log Group were untouched.
+
+Browser-based Cognito sign-in/token lifecycle and full offline PWA reload on the live origin remain manual browser checks.
 
 ## Limitations, costs, and cleanup
 
