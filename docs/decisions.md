@@ -49,12 +49,16 @@ This file records current technical decisions and implementation status. New sha
 
 ## Decision 7 — Status lifecycle
 
-**Allowed transitions:**
-- `PENDING_REVIEW` → `REVIEWED` or `CLOSED`
-- `REVIEWED` → `ASSIGNED` or `CLOSED`
-- `ASSIGNED` → `ASSISTED` or `CLOSED`
-- `ASSISTED` → `CLOSED`
+**Generic `PATCH /assistance-requests/{request_id}/status` transitions:**
+- `PENDING_REVIEW` → `REVIEWED`
+- `ASSISTED` → `CLOSED` (only when `delivery_verified` is true)
 - `CLOSED` → no further transitions
+
+**Workflow-owned transitions:**
+- Assignment (`POST /assistance-requests/{request_id}/assignments`): `REVIEWED` → `ASSIGNED`
+- Verification (`POST /tasks/{task_id}/verification`): `ASSIGNED` → `ASSISTED`
+- Decline (`POST /tasks/{task_id}/response`), Recovery (`POST /tasks/{task_id}/recovery`), or Reconciliation (`POST /tasks/{task_id}/reconciliation`): `ASSIGNED` → `REVIEWED`
+- Cancellation (`POST /assistance-requests/{request_id}/cancellation`): `PENDING_REVIEW` or `REVIEWED` → `CLOSED` (`closure_type=CANCELLED`)
 
 **Status:** Implemented and tested.
 
@@ -102,3 +106,7 @@ Keep request reports, resource points, inventory, assignments, and audit rows in
 ## Decision 14 — Peer transport remains unverified · planned
 
 Build and test a transport-neutral, versioned store-and-forward envelope and simulated transport before integrating radio/network APIs. Do not claim Wi-Fi Direct, Bluetooth, or no-internet WebRTC works in the current PWA. Browser Web Bluetooth is limited-availability and secure-context-only; WebRTC requires signaling. If target devices are Android-only, evaluate a small native Android companion using Wi-Fi Direct on actual target devices. No peer protocol or real transport is implemented in this slice.
+
+## Decision 15 — Atomic recovery and reconciliation workflows · implemented
+
+Add coordinator-only `POST /tasks/{task_id}/recovery` (for uncollected `OFFERED`/`ACCEPTED` tasks) and `POST /tasks/{task_id}/reconciliation` (for `COLLECTED`/`DELIVERY_REJECTED` tasks) so stuck or rejected assignments can release or account for inventory without bypassing optimistic version checks or audit trails. Both return the parent request atomically to `REVIEWED` for safe reassignment or cancellation. Live AWS acceptance testing against the updated `warmreach-demo` stack remains pending.

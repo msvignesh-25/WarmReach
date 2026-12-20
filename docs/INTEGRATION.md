@@ -30,7 +30,7 @@ and a query-oriented index. A missing storage setting selects transient memory.
 
 ## Request fulfilment and resource matching
 
-Coordinators can register synthetic resource points and inventory, review requests, reserve stock, and assign a volunteer by verified subject. Volunteers see only assigned tasks, then accept or decline, record collection, and report delivery. A coordinator verifies delivery before the request advances to `ASSISTED` and can be closed. Unassigned requests can be cancelled with a reason. Stock reservations and task/request updates use conditional transactions to prevent overselling.
+Coordinators can register synthetic resource points and inventory, review requests, reserve stock, and assign a volunteer by verified subject. Volunteers see only assigned tasks, then accept or decline, record collection, and report delivery. A coordinator verifies delivery before the request advances to `ASSISTED` and can be closed. Unassigned requests can be cancelled with a reason. Two exception-handling endpoints keep inventory consistent: `POST /tasks/{task_id}/recovery` releases reserved stock for uncollected (`OFFERED`/`ACCEPTED`) assignments, and `POST /tasks/{task_id}/reconciliation` reconciles collected or rejected-delivery tasks with explicit returned and lost quantities (returning the request to `REVIEWED` in both cases). Stock reservations, task/request updates, recovery, and reconciliation all use conditional transactions to prevent overselling.
 
 New reports capture an explicit quantity for the selected category. Older queued reports remain compatible and are interpreted as one unit per requested category. Coordinators must allocate every requested category at its exact quantity; partial fulfilment is rejected. A collection point can contribute to one assignment. Suggestions remain advisory; no diagnosis or automatic dispatch occurs.
 
@@ -83,7 +83,13 @@ boundaries. This prototype uses fictional data and provides no emergency service
 
 ## Latest local verification
 
-The previous fulfilment implementation had a recorded result of `78 passed` across backend and reliability tests (one Starlette/httpx deprecation warning), and the Vite/TypeScript production build succeeded. That result predates the corrections in this review and does not verify them. The current corrections' production build passed. I could not rerun Python or the updated browser flow in this session because the repository virtual environment points to an unavailable Python installation, so `frontend/run_browser_tests.py` could not start. Playwright Chromium is installed; rerun the complete suite after restoring a working Python environment.
+On 20 December 2026, after the frontend restructuring (`frontend/src/pages/`, `frontend/src/components/`, `frontend/src/services/`, `frontend/src/types/`, `frontend/src/utils/`):
+
+- **Backend and reliability tests:** `117 passed, 1 warning in 8.20s` (`.venv\Scripts\python -m pytest -q --runxfail backend/tests tests/reliability`). The single warning is the existing Starlette `TestClient` deprecation notice.
+- **Frontend build:** `tsc --noEmit && vite build` passed (`dist/assets/index-C_oJRsmr.js` 254.78 kB, `dist/assets/index-BOQIA4Yc.css` 6.39 kB).
+- **Playwright Chrome E2E tests:** `4 passed (3.5s)` (`NO_PROXY=127.0.0.1,localhost CHROME_BIN=... python run_browser_tests.py`).
+
+All four browser scenarios passed against disposable SQLite storage on port 8766. Live AWS acceptance tests for recovery and reconciliation against the updated `warmreach-demo` stack remain pending.
 
 ## Hosted verification
 

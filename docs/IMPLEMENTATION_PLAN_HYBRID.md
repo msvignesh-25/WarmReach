@@ -1,6 +1,6 @@
 # WarmReach — Hybrid Offline-First Implementation Plan
 
-**Status:** Active plan. The fulfilment vertical slice is implemented locally; a demo AWS stack and synthetic checks are reported in the [deployment guide](AWS_DEPLOYMENT_AND_VERIFICATION.md). Peer transfer and production verification remain pending.
+**Status:** Active plan. The fulfilment, recovery, and reconciliation workflows are implemented and verified locally (117 passing Python tests, 4 passing Chrome E2E scenarios). The `warmreach-demo` AWS stack (`ap-south-1`) is reported at `UPDATE_COMPLETE`; live acceptance testing for recovery/reconciliation, peer transfer, and production verification remain pending.
 
 ## 1. Objective
 
@@ -73,6 +73,7 @@ Target cloud architecture:
 - [x] Atomic stock reservation and request assignment; declines release reserved stock.
 - [x] Volunteer-scoped task acceptance, collection and delivery reporting.
 - [x] Coordinator delivery verification gates assistance completion and request closure.
+- [x] Atomic recovery of uncollected assignments (`POST /tasks/{task_id}/recovery`) and reconciliation of returned/lost stock (`POST /tasks/{task_id}/reconciliation`).
 - [x] Explicit cancellation for unassigned requests.
 
 Acceptance evidence:
@@ -82,7 +83,7 @@ Acceptance evidence:
 - Valid status update increments version.
 - Stale version and invalid transition return `409`.
 - Missing expected version returns `422`.
-- Current backend and reliability suite: `78 passed` locally after the fulfilment changes, with one existing Starlette/httpx deprecation warning. See INTEGRATION.md for the recorded test run.
+- Current backend and reliability suite: `117 passed, 1 warning` locally (Starlette `TestClient` deprecation warning). See [README.md](../README.md) and [INTEGRATION.md](INTEGRATION.md).
 
 ### Phase 2 — Client offline queue
 - [x] Generate event UUID once per logical report.

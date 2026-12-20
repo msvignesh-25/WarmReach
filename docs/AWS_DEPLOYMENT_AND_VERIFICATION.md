@@ -4,7 +4,7 @@ This guide documents the reported WarmReach demo deployment in AWS Mumbai (`ap-s
 
 ## Deployment status
 
-The deployment results supplied for this guide report CloudFormation stack `warmreach-demo` in `ap-south-1` at `CREATE_COMPLETE`, API base URL `https://1p0jmopdw3.execute-api.ap-south-1.amazonaws.com`, HTTP 200 for the frontend and `/api/health`, and successful synthetic Cognito/API/DynamoDB checks. Reported output identifiers are User Pool `ap-south-1_11aQpK4we`, app client `7ijfh60a8421r14riefsv2jb01`, and table `warmreach-demo-Records-1QANCO652B2J6`. Use current CloudFormation outputs as the source of truth. These results were supplied for this documentation task; the repository contains no AWS transcript or signed live-test result proving current stack state.
+The deployment results supplied for this guide report CloudFormation stack `warmreach-demo` in `ap-south-1` updated to **`UPDATE_COMPLETE`** (with Lambda updated in place and Cognito User Pool + DynamoDB table retained), API base URL `https://1p0jmopdw3.execute-api.ap-south-1.amazonaws.com`, HTTP 200 for the frontend root and `/api/health`, and HTTP 401 for unauthenticated protected routes. Reported output identifiers are User Pool `ap-south-1_11aQpK4we`, app client `7ijfh60a8421r14riefsv2jb01`, and table `warmreach-demo-Records-1QANCO652B2J6`. Use current CloudFormation outputs as the source of truth. These results were supplied for handover; the repository contains no live AWS transcript proving current stack state.
 
 Reported checks: volunteer and coordinator SRP authentication succeeded; volunteer create returned 201; volunteer list returned 403; coordinator list/get returned 200; status update returned 200. Request `387bf494-08c3-4223-840b-83d8bae14cb4` was reported as `PENDING_REVIEW` version/revision 1, then `REVIEWED` version/revision 2 after a consistent DynamoDB read. This is historical evidence, not a reusable fixture.
 
@@ -14,7 +14,7 @@ Reported checks: volunteer and coordinator SRP authentication succeeded; volunte
 
 [`infrastructure/template.yaml`](../infrastructure/template.yaml) routes `/` and `/{proxy+}` through API Gateway to Lambda. [`backend/lambda_handler.py`](../backend/lambda_handler.py) serves the built PWA from that same origin and strips `/api` before forwarding API paths to FastAPI. Leave `VITE_API_BASE` unset for deployed same-origin requests. Lambda uses Python 3.12 and `lambda_handler.handler`.
 
-The template configures Cognito issuer, JWKS URL, app client ID, DynamoDB table, and CORS. Backend validation checks JWT signature, exact issuer, expiration, subject, `token_use=access`, and Cognito `client_id`; role authorization reads verified `cognito:groups`. Roles are `volunteer` and `coordinator`; client headers or request fields cannot grant roles. ID tokens are rejected for API access.
+The template configures Cognito issuer, JWKS URL, app client ID, and DynamoDB table. Note: `infrastructure/template.yaml` sets `FRONTEND_ORIGIN: ''` and does **not** define HTTP API `CorsConfiguration` (the PWA is served same-origin from Lambda/API Gateway, so cross-origin CORS is not required in the default deployment; `backend/app/main.py` falls back to `http://localhost:5173` only if `FRONTEND_ORIGIN` is unset). Backend validation checks JWT signature, exact issuer, expiration, subject, `token_use=access`, and Cognito `client_id`; role authorization reads verified `cognito:groups`. Roles are `volunteer` and `coordinator`; client headers or request fields cannot grant roles. ID tokens are rejected for API access.
 
 | Endpoint | Access |
 |---|---|
@@ -189,11 +189,24 @@ Remove-Item -LiteralPath $keyPath
 
 `Item.body.S` contains the report JSON; `Item.revision.N` is the stored DynamoDB revision. A new report is expected at PENDING_REVIEW/version 1/revision 1; after successful review it should be REVIEWED/version 2/revision 2. Use the fresh request ID, not the historical ID above.
 
+## Remaining live acceptance tests (current release)
+
+Earlier authenticated Cognito and offline-sync checks ran against the previous deployment. The newly deployed recovery and reconciliation workflows still require live AWS acceptance testing against `warmreach-demo`:
+
+1. Verify volunteer and coordinator authentication against the current deployment.
+2. Verify role-based access restrictions (`401` anonymous, `403` volunteer on coordinator routes).
+3. Test concurrent allocation against the live backend and verify inventory cannot be oversubscribed.
+4. Test `POST /tasks/{task_id}/recovery` and verify reserved inventory is released to `available_quantity`.
+5. Test `POST /tasks/{task_id}/reconciliation` with returned and lost quantities.
+6. Verify invalid and stale (`expected_version`) operations return `409` without corrupting records.
+7. Verify audit records and DynamoDB consistency.
+8. Re-test offline synchronization against the current deployed release.
+
 ## Limitations, costs, and cleanup
 
 The browser's Cognito login/token lifecycle and role workflows have not been tested end-to-end. Deployed offline browser persistence/sync restoration, live expired/invalid token rejection, broad CORS/security, CloudWatch operational monitoring, and production hardening remain pending. The resource endpoint is static demo data. These checks do not constitute a security audit or production readiness.
 
-Possible charges include API Gateway, Lambda, DynamoDB on-demand requests/storage, Cognito, CloudWatch Logs and S3 artifacts. Exact cost depends on account, region and use. The log group retention is seven days. The template has no `DeletionPolicy: Retain` on the table, Cognito pool or log group; stack deletion can remove test records, identities and logs. Inspect the managed artifact bucket separately; do not delete shared artifacts/buckets without checking ownership and retention. This guide intentionally does not automate stack deletion.
+Possible charges include API Gateway, Lambda, DynamoDB on-demand requests/storage, Cognito, CloudWatch Logs and S3 artifacts. Exact cost depends on account, region and use. The log group retention is seven days. In `infrastructure/template.yaml`, both the Cognito User Pool (`Pool`) and DynamoDB table (`Records`) now declare `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`; the CloudWatch log group (`AuditLogs`) does **not** have a retain policy. Stack deletion will therefore retain test records and user identities while removing the API/Lambda/log group. Inspect the managed artifact bucket separately; do not delete shared artifacts/buckets without checking ownership and retention. This guide intentionally does not automate stack deletion.
 
 After testing, clear local credentials and temporary files:
 
